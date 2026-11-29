@@ -4,11 +4,11 @@ Builds the Crowdy SDK GDExtension for Windows into addons/crowdy_sdk/bin.
 
 .DESCRIPTION
 Configures and builds native/ with CMake. godot-cpp and CrowdyCPP are built from the
-third_party submodules into the same build tree. libcurl and OpenSSL come from vcpkg
-(x64-windows): vcpkg install curl openssl --triplet x64-windows
+third_party submodules into the same build tree. libcurl, OpenSSL and libopus come
+from vcpkg (x64-windows): vcpkg install curl openssl opus --triplet x64-windows
 
 .PARAMETER VcpkgRoot
-The vcpkg installation that provides curl and openssl. Defaults to $env:VCPKG_ROOT.
+The vcpkg installation that provides curl, openssl and opus. Defaults to $env:VCPKG_ROOT.
 
 .PARAMETER Config
 Release, or RelWithDebInfo to debug the extension with symbols.

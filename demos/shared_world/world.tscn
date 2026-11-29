@@ -3,6 +3,8 @@
 [ext_resource type="Script" uid="uid://tok4065fe3o5" path="res://demos/shared_world/world.gd" id="1_8xpg0"]
 [ext_resource type="PackedScene" path="res://demos/shared_world/player/local_player.tscn" id="2_8xpg0"]
 [ext_resource type="PackedScene" uid="uid://b7kk8g8wgpfub" path="res://demos/common/assets/UAL1_Standard.glb" id="2_orl8w"]
+[ext_resource type="PackedScene" path="res://demos/shared_world/hud/chat_panel.tscn" id="3_chat"]
+[ext_resource type="Script" path="res://demos/shared_world/voice/push_to_talk.gd" id="4_ptt"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_iwxtu"]
 sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
@@ -45,3 +47,20 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.847, 2, 0)
 
 [node name="UAL1_Standard" parent="." unique_id=1240618132 instance=ExtResource("2_orl8w")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0846069, 4.197667)
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="ChatPanel" parent="Hud" instance=ExtResource("3_chat")]
+
+[node name="TalkingIndicator" type="Label" parent="Hud"]
+visible = false
+offset_left = 16.0
+offset_top = 16.0
+theme_override_colors/font_color = Color(0.4, 1, 0.5, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 22
+text = "Talking..."
+
+[node name="PushToTalk" type="Node" parent="."]
+script = ExtResource("4_ptt")

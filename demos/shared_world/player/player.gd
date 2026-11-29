@@ -8,8 +8,11 @@ enum State {
 	LANDING
 }
 
-## Replicated state layout: position (3 floats), yaw (float), animation state (byte).
-const STATE_SIZE := 17
+## Replicated state layout: position (3 floats), yaw (float), animation state (byte) and the
+## name's length in bytes (byte), followed by the name.
+const STATE_HEADER_SIZE := 18
+## Names are cut to this many characters (up to 4 bytes each in UTF-8).
+const MAX_NAME_LENGTH := 16
 
 @onready var model: Node3D = $Model
 @onready var cam_pivot: SpringArm3D = $SpringArm3D
@@ -23,28 +26,34 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
 var state: State = State.IDLE
 
+## The name other players see: the gamertag online, empty offline.
+var player_name := ""
+
 
 ## What remote copies of this player need, packed for the realtime session.
 func encode_state() -> PackedByteArray:
+	var name_bytes := player_name.left(MAX_NAME_LENGTH).to_utf8_buffer()
 	var bytes := PackedByteArray()
-	bytes.resize(STATE_SIZE)
+	bytes.resize(STATE_HEADER_SIZE)
 	bytes.encode_float(0, global_position.x)
 	bytes.encode_float(4, global_position.y)
 	bytes.encode_float(8, global_position.z)
 	bytes.encode_float(12, global_rotation.y)
 	bytes.encode_u8(16, state)
-	return bytes
+	bytes.encode_u8(17, name_bytes.size())
+	return bytes + name_bytes
 
 
-## Unpacks what [method encode_state] produced: [code]position[/code], [code]yaw[/code] and
-## [code]state[/code]. Empty when [param bytes] is not a player state.
+## Unpacks what [method encode_state] produced: [code]position[/code], [code]yaw[/code],
+## [code]state[/code] and [code]name[/code]. Empty when [param bytes] is not a player state.
 static func decode_state(bytes: PackedByteArray) -> Dictionary:
-	if bytes.size() != STATE_SIZE:
+	if bytes.size() < STATE_HEADER_SIZE or bytes.size() != STATE_HEADER_SIZE + bytes.decode_u8(17):
 		return {}
 	return {
 		"position": Vector3(bytes.decode_float(0), bytes.decode_float(4), bytes.decode_float(8)),
 		"yaw": bytes.decode_float(12),
 		"state": bytes.decode_u8(16) as State,
+		"name": bytes.slice(STATE_HEADER_SIZE).get_string_from_utf8(),
 	}
 
 

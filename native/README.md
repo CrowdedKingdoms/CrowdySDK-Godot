@@ -16,11 +16,12 @@ native/
 
 ## Build (Windows)
 
-Visual Studio 2022 or newer with the C++ workload, and vcpkg with libcurl and OpenSSL:
+Visual Studio 2022 or newer with the C++ workload, and vcpkg with libcurl, OpenSSL and libopus
+(voice chat):
 
 ```powershell
 git submodule update --init --recursive
-vcpkg install curl openssl --triplet x64-windows
+vcpkg install curl openssl opus --triplet x64-windows
 .\native\build_windows.ps1 -VcpkgRoot D:\path\to\vcpkg
 godot --headless --path . res://tests/smoke_test.tscn
 ```
@@ -36,7 +37,8 @@ not reload the library while running. The extension targets the Godot 4.7 API
 |---|---|
 | `register_types.cpp` | Entry point: registers the classes below. |
 | `crowdy_identity.*` | `CrowdyIdentity`: sign-in, the gates a new account passes, app-token mint. |
-| `crowdy_game_session.*` | `CrowdyGameSession`: the realtime session (CrowdyCPP's `startGameSession` and `WorldSession`) as signals, and voxel edits sent, heard and read. |
+| `crowdy_game_session.*` | `CrowdyGameSession`: the realtime session (CrowdyCPP's `startGameSession` and `WorldSession`) as signals, voxel edits sent, heard and read, and proximity voice sent and received. |
+| `voice_chat.*` | `VoiceChat` (not a Godot class): Godot audio to Opus voice packets and back, with CrowdyCPP's voice convention (packetizer, jitter buffer). |
 | `crowdy_request.*`, `crowdy_result.*` | `CrowdyRequest` (awaitable) and `CrowdyResult`; `PendingRequests` tracks a class's open requests. |
 | `crowdy_app_token.*` | `CrowdyAppToken`: the opaque token passed from identity to session. |
 | `async_host_election.*` | Host election that does not block the main thread. |

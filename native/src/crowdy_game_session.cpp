@@ -71,7 +71,7 @@ const char *send_kind_name(SendKind p_kind) {
 		case SendKind::VoxelUpdate:
 			return "voxel_update";
 		case SendKind::Audio:
-			return "audio";
+			return "voice";
 		case SendKind::Text:
 			return "text";
 		case SendKind::ClientEvent:
@@ -277,6 +277,7 @@ void CrowdyGameSession::stop() {
 			queue_signal("actor_left", to_actor_id(p_actor.uuid));
 		});
 	}
+	voice.reset();
 	world.reset();
 	host_election.reset();
 	// Releasing the connection disconnects it, unless a reconnect still holds it.
@@ -298,6 +299,7 @@ void CrowdyGameSession::poll() {
 	if (world && !is_reconnecting()) {
 		world->tick();
 	}
+	play_voices();
 	update_state();
 
 	while (!pending_signals.empty()) {
@@ -364,8 +366,20 @@ void CrowdyGameSession::create_world() {
 	crowdy::session::WorldSessionConfig config = settings.world;
 	config.appId = game.token.appId;
 	config.onText = [this](const crowdy::replication::SpatialNotification &p_text) {
+		// The server also delivers text to its sender; like events, text is reported from other
+		// actors only, so a game shows its own lines when it sends them.
+		if (p_text.uuidArray() == world->actorUuid()) {
+			return;
+		}
 		const String text = to_godot(std::string_view(reinterpret_cast<const char *>(p_text.payload.data()), p_text.payload.size()));
 		queue_signal("text_received", to_actor_id(p_text.uuid), text);
+	};
+	voice = VoiceChat::create();
+	// Not sent the player's own voice back (Buddy v0.48.0).
+	config.onAudio = [this](const crowdy::replication::SpatialNotification &p_audio) {
+		if (voice) {
+			voice->receive(std::string_view(p_audio.uuid, crowdy::wire::kUuidSize), p_audio.payload, crowdy::core::systemClock().monotonicMillis());
+		}
 	};
 	// Includes the server's echo of this player's own accepted edits.
 	config.onVoxel = [this](const crowdy::replication::SpatialNotification &p_notification, const crowdy::wire::VoxelPayloadView &p_voxel) {
@@ -389,6 +403,9 @@ void CrowdyGameSession::create_world() {
 	});
 	// Fires both for a departure the server announces and for an actor that went stale.
 	actors.onLeave([this](const crowdy::session::RemoteActor &p_actor) {
+		if (voice) {
+			voice->forget(std::string_view(p_actor.uuid.data(), p_actor.uuid.size()));
+		}
 		queue_signal("actor_left", to_actor_id(p_actor.uuid));
 	});
 
@@ -526,6 +543,56 @@ Error CrowdyGameSession::send_direct_message(const String &p_actor_id, const Vec
 	return record_send(game.connection->sendSingleActorMessage(to_chunk(p_chunk), target, as_bytes(p_payload)), SendKind::SingleActor);
 }
 
+Error CrowdyGameSession::send_voice(const PackedVector2Array &p_samples, double p_mix_rate) {
+	ERR_FAIL_COND_V_MSG(p_mix_rate <= 0.0, ERR_INVALID_PARAMETER, "The mix rate must be above 0.");
+	const Error sendable = check_sendable();
+	if (sendable != OK) {
+		return sendable;
+	}
+	if (!voice) {
+		return ERR_UNAVAILABLE;
+	}
+	for (const std::vector<uint8_t> &packet : voice->capture(p_samples, p_mix_rate, crowdy::core::systemClock().monotonicMillis())) {
+		const Error sent = send_voice_packet(packet);
+		if (sent != OK) {
+			return sent;
+		}
+	}
+	return OK;
+}
+
+Error CrowdyGameSession::end_voice() {
+	const Error sendable = check_sendable();
+	if (sendable != OK) {
+		return sendable;
+	}
+	if (!voice) {
+		return ERR_UNAVAILABLE;
+	}
+	const std::vector<uint8_t> packet = voice->end_talk(crowdy::core::systemClock().monotonicMillis());
+	return packet.empty() ? OK : send_voice_packet(packet);
+}
+
+Error CrowdyGameSession::send_voice_packet(const std::vector<uint8_t> &p_packet) {
+	const crowdy::session::LocalActorStore &self = world->self();
+	crowdy::replication::SpatialSend send;
+	send.chunk = self.chunk();
+	send.uuid = self.uuid();
+	send.payload = crowdy::Bytes(p_packet.data(), p_packet.size());
+	// The distance is left to the server's default for voice: the sender's chunk and the ones
+	// next to it.
+	return record_send(game.connection->sendAudio(send), SendKind::Audio);
+}
+
+void CrowdyGameSession::play_voices() {
+	if (!voice) {
+		return;
+	}
+	for (VoiceChat::Playout &played : voice->play(crowdy::core::systemClock().monotonicMillis())) {
+		queue_signal("voice_received", to_actor_id(played.sender.data()), std::move(played.samples));
+	}
+}
+
 Error CrowdyGameSession::send_voxel_update(const Vector3i &p_chunk, const Vector3i &p_voxel, int p_voxel_type, const PackedByteArray &p_state) {
 	const bool in_range = fits_int16(p_voxel.x) && fits_int16(p_voxel.y) && fits_int16(p_voxel.z) && fits_int16(p_voxel_type);
 	ERR_FAIL_COND_V_MSG(!in_range, ERR_INVALID_PARAMETER, "Voxel positions and types are from -32768 to 32767.");
@@ -633,6 +700,9 @@ void CrowdyGameSession::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("send_channel_message", "channel_id", "payload"), &CrowdyGameSession::send_channel_message);
 	ClassDB::bind_method(D_METHOD("send_direct_message", "actor_id", "chunk", "payload"), &CrowdyGameSession::send_direct_message);
 
+	ClassDB::bind_method(D_METHOD("send_voice", "samples", "mix_rate"), &CrowdyGameSession::send_voice);
+	ClassDB::bind_method(D_METHOD("end_voice"), &CrowdyGameSession::end_voice);
+
 	ClassDB::bind_method(D_METHOD("send_voxel_update", "chunk", "voxel", "voxel_type", "state"), &CrowdyGameSession::send_voxel_update, DEFVAL(PackedByteArray()));
 	ClassDB::bind_method(D_METHOD("fetch_voxels", "low_chunk", "high_chunk"), &CrowdyGameSession::fetch_voxels);
 
@@ -646,6 +716,7 @@ void CrowdyGameSession::_bind_methods() {
 	BIND_ENUM_CONSTANT(STATE_RECONNECTING);
 	BIND_ENUM_CONSTANT(STATE_INACTIVE);
 	BIND_ENUM_CONSTANT(STATE_FAILED);
+	BIND_CONSTANT(VOICE_SAMPLE_RATE);
 
 	const PropertyInfo actor_id(Variant::STRING, "actor_id");
 	const PropertyInfo chunk(Variant::VECTOR3I, "chunk");
@@ -655,6 +726,7 @@ void CrowdyGameSession::_bind_methods() {
 	ADD_SIGNAL(MethodInfo("actor_updated", actor_id, chunk, PropertyInfo(Variant::PACKED_BYTE_ARRAY, "state"), PropertyInfo(Variant::INT, "server_time_ms")));
 	ADD_SIGNAL(MethodInfo("actor_left", actor_id));
 	ADD_SIGNAL(MethodInfo("event_received", PropertyInfo(Variant::INT, "event_type"), PropertyInfo(Variant::STRING, "sender_id"), payload, PropertyInfo(Variant::BOOL, "from_server")));
+	ADD_SIGNAL(MethodInfo("voice_received", PropertyInfo(Variant::STRING, "sender_id"), PropertyInfo(Variant::PACKED_VECTOR2_ARRAY, "samples")));
 	ADD_SIGNAL(MethodInfo("text_received", PropertyInfo(Variant::STRING, "sender_id"), PropertyInfo(Variant::STRING, "text")));
 	ADD_SIGNAL(MethodInfo("channel_message_received", PropertyInfo(Variant::INT, "channel_id"), PropertyInfo(Variant::STRING, "sender_id"), payload));
 	ADD_SIGNAL(MethodInfo("direct_message_received", payload));

@@ -38,6 +38,8 @@ set(CROWDY_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(CROWDY_BUILD_E2E OFF CACHE BOOL "" FORCE)
 set(CROWDY_BUILD_BENCHMARKS OFF CACHE BOOL "" FORCE)
 set(CROWDY_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+# Voice chat encodes Opus: CrowdyCPP's libopus wrapper, with libopus from vcpkg.
+set(CROWDY_WITH_OPUS ON CACHE BOOL "" FORCE)
 
 add_subdirectory("${GODOT_CPP_DIR}" godot-cpp EXCLUDE_FROM_ALL SYSTEM)
 add_subdirectory("${CROWDYCPP_DIR}" crowdycpp EXCLUDE_FROM_ALL SYSTEM)
@@ -56,6 +58,7 @@ add_library(crowdy_sdk SHARED
     src/crowdy_request.cpp
     src/crowdy_result.cpp
     src/register_types.cpp
+    src/voice_chat.cpp
 )
 
 target_link_libraries(crowdy_sdk PRIVATE godot::cpp crowdy)
@@ -84,7 +87,7 @@ set_target_properties(crowdy_sdk PROPERTIES
     PDB_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/pdb"
 )
 
-# The libraries the extension loads at run time (libcurl, OpenSSL and theirs) go next to it,
+# The libraries the extension loads at run time (libcurl, OpenSSL, libopus and theirs) go next to it,
 # where Windows finds them. addons/crowdy_sdk/crowdy_sdk.gdextension lists them for exports.
 if(WIN32)
     add_custom_command(TARGET crowdy_sdk POST_BUILD

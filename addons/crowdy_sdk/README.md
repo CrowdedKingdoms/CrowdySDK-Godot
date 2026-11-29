@@ -3,7 +3,7 @@
 Crowded Kingdoms accounts and realtime multiplayer for Godot 4.7, as a GDExtension over
 [CrowdyCPP](https://github.com/CrowdedKingdoms/CrowdyCPP) (v0.93). It wraps the native UDP
 replication client and CrowdyCPP's `WorldSession`, so a game gets presence, remote-actor tracking,
-events, chat and stored voxel state without writing netcode bookkeeping.
+events, text and voice chat and stored voxel state without writing netcode bookkeeping.
 
 ## Install
 
@@ -121,7 +121,9 @@ Created with `CrowdyIdentity.create(api_url, persist_session)`; `Crowdy.identity
 | `get_actor_id() -> String` | The local actor's 32-character id. |
 | `get_remote_actors() -> Array` | `{actor_id, chunk, state, server_time_ms}` for every actor in range. |
 | `send_event(event_type, payload) -> Error` | A typed event (0–65535) to nearby actors: game commands, emotes. The sender's own `event_received` does not fire for it. |
-| `send_text(text) -> Error` | Proximity chat. |
+| `send_text(text) -> Error` | Proximity chat. See [Chat](#chat). |
+| `send_voice(samples, mix_rate) -> Error` | Microphone audio for proximity voice: stereo frames at `mix_rate`, any amount. See [Chat](#chat). |
+| `end_voice() -> Error` | Ends what the player is saying: sends the rest held by `send_voice`. |
 | `send_channel_message(channel_id, payload) -> Error` | To a channel the player is a member of. |
 | `send_direct_message(actor_id, chunk, payload) -> Error` | To one actor. The receiver is not told the sender; put it in the payload. |
 | `send_voxel_update(chunk, voxel, voxel_type, state := PackedByteArray()) -> Error` | Stores one voxel edit in `chunk` and sends it to nearby actors. See [Voxels](#voxels). |
@@ -132,14 +134,39 @@ Created with `CrowdyIdentity.create(api_url, persist_session)`; `Crowdy.identity
 Signals: `state_changed(state)`, `actor_joined(actor_id, chunk, state)`,
 `actor_updated(actor_id, chunk, state, server_time_ms)`, `actor_left(actor_id)`,
 `event_received(event_type, sender_id, payload, from_server)`, `text_received(sender_id, text)`,
+`voice_received(sender_id, samples)`,
 `channel_message_received(channel_id, sender_id, payload)`, `direct_message_received(payload)`,
 `voxel_updated(chunk, voxel, voxel_type, state, sender_id)`, `host_changed(host_user_id)`,
 `send_rejected(error_code, send_kind)`.
 
 `actor_updated` also follows every `actor_joined`. `send_rejected` reports a send the server
 refused, e.g. `UNAUTHORIZED` for text in an app without the text-chat permission; `send_kind` is
-`actor_update`, `event`, `text`, `channel_message`, `direct_message`, `voxel_update`, or
+`actor_update`, `event`, `text`, `voice`, `channel_message`, `direct_message`, `voxel_update`, or
 `unknown`.
+
+#### Chat
+
+Text and voice reach the players near the local actor; neither names its sender beyond
+`sender_id`, so a game that shows names puts them in the actor state (see `demos/shared_world`).
+
+- **Text.** `send_text(text)` reaches the actors within the session's `distance`, and
+  `text_received(sender_id, text)` reports what others send. The sender's own message does not
+  come back: show it when sending.
+- **Voice.** While the player talks, pass the microphone's samples to `send_voice(samples,
+  mix_rate)` every frame, as `AudioEffectCapture.get_buffer()` returns them and at
+  `AudioServer.get_mix_rate()`; call `end_voice()` when they stop. The SDK downmixes to mono,
+  encodes Opus in 20 ms frames and sends each one to the actors in the sender's chunk and the
+  chunks next to it. `voice_received(sender_id, samples)` delivers every 20 ms of another
+  player's voice, already reordered and with lost frames concealed, as stereo frames at
+  `CrowdyGameSession.VOICE_SAMPLE_RATE` (48000): push them into an `AudioStreamGenerator` of that
+  `mix_rate`, in an `AudioStreamPlayer3D` on that player for distance falloff. Voice arrives
+  60 ms after it was sent, plus the network's delay.
+- **Permissions.** Text needs the app's `use_text_chat` and voice its `use_voice_chat`, for the
+  sender and, for voice, the receiver too. A refused send arrives as `send_rejected` with
+  `UNAUTHORIZED` and `send_kind` `text` or `voice`. Players under 18 have voice off by default,
+  and a player's own voice settings (off, contacts, everyone) can refuse it as well: offer the
+  microphone only when sending is allowed, and show the refusal.
+- The microphone needs Project Settings > Audio > Driver > **Enable Input**.
 
 #### Voxels
 
@@ -172,6 +199,7 @@ A `Resource` (create it in the FileSystem dock) with `chunk_size`, `send_rate_hz
 ## Not wrapped yet
 
 CrowdyCPP has more than this extension exposes: the voxel grid store (`ChunkStore`: dense
-16 × 16 × 16 grids, loading them around the player, writing them back), grid claims, voice and
-video, channel and team management, the Game Kit (matchmaking, lobbies, leaderboards on ck-exec)
+16 × 16 × 16 grids, loading them around the player, writing them back), grid claims, channel voice
+(party and guild), video, choosing whose voice a player receives (speaker lists), channel and
+team management, the Game Kit (matchmaking, lobbies, leaderboards on ck-exec)
 and social sign-in. Each fits as another class beside `CrowdyIdentity` and `CrowdyGameSession`.
