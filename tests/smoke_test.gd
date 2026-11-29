@@ -41,9 +41,10 @@ func _check(condition: bool, description: String) -> void:
 
 
 func _test_registration() -> void:
-	for sdk_class in ["CrowdyResult", "CrowdyRequest", "CrowdyAppToken", "CrowdyIdentity"]:
+	for sdk_class in ["CrowdyResult", "CrowdyRequest", "CrowdyAppToken", "CrowdyIdentity", "CrowdyMatchQueue", "CrowdyKitSession"]:
 		_check(ClassDB.class_exists(sdk_class) and not ClassDB.can_instantiate(sdk_class), "%s is registered and created only by the SDK" % sdk_class)
-	_check(ClassDB.can_instantiate("CrowdyGameSession"), "CrowdyGameSession can be created with new()")
+	for sdk_class in ["CrowdyGameSession", "CrowdyKit"]:
+		_check(ClassDB.can_instantiate(sdk_class), "%s can be created with new()" % sdk_class)
 
 
 func _test_results() -> void:

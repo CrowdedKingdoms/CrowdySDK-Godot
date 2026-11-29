@@ -1,9 +1,9 @@
 extends Node
 ## Entry point of the Crowdy SDK, registered as the [code]Crowdy[/code] autoload.
 ##
-## Owns the player's [CrowdyIdentity] and one [CrowdyGameSession], configured from the
-## [code]crowdy/*[/code] project settings, and polls both every frame so their signals and
-## request results arrive on the main thread.
+## Owns the player's [CrowdyIdentity], one [CrowdyGameSession] and the [CrowdyKit] beside it,
+## configured from the [code]crowdy/*[/code] project settings, and polls them every frame so
+## their signals and request results arrive on the main thread.
 ## [codeblock]
 ## var result: CrowdyResult = await Crowdy.identity.sign_in(email, password).completed
 ## if result.ok:
@@ -26,6 +26,11 @@ var identity := CrowdyIdentity.create(
 ## connected across [method start_session] and [method CrowdyGameSession.stop].
 var session := CrowdyGameSession.new()
 
+## The Game Kit: matchmaking queues and game sessions on the app's hubs. [method start_session]
+## starts it with [member session]'s sign-in. Queues and sessions it hands out live as long as
+## the game, so their connected signals survive restarts too.
+var kit := CrowdyKit.new()
+
 
 func _init() -> void:
 	# The session keeps the player present (heartbeats) and receives updates while the game is
@@ -36,11 +41,12 @@ func _init() -> void:
 func _process(_delta: float) -> void:
 	identity.poll()
 	session.poll()
+	kit.poll()
 
 
 ## Mints an app token for [param app_id] (the [code]crowdy/app_id[/code] project setting when
-## empty) and starts [member session] with it. Await it: it returns the [CrowdyResult] of the
-## step that failed, or a successful one once the session is connected.
+## empty), starts [member session] with it, then [member kit]. Await it: it returns the
+## [CrowdyResult] of the step that failed, or a successful one once the session is connected.
 func start_session(config: CrowdySessionConfig = null, app_id := "") -> CrowdyResult:
 	if app_id.is_empty():
 		app_id = ProjectSettings.get_setting(SETTING_APP_ID, "")
@@ -51,4 +57,7 @@ func start_session(config: CrowdySessionConfig = null, app_id := "") -> CrowdyRe
 	if not minted.ok:
 		return minted
 	var settings := config.to_dictionary() if config else {}
-	return await session.start(minted.data, settings).completed
+	var started: CrowdyResult = await session.start(minted.data, settings).completed
+	if started.ok:
+		kit.start(session)
+	return started

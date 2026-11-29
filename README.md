@@ -6,7 +6,7 @@ on the CrowdyCPP C++ SDK.
 ```text
 addons/crowdy_sdk/   The SDK. This folder is all a game needs.
 native/              C++ source of the addon's library, its dependencies and build script.
-tests/               Smoke test of the SDK.
+tests/               Smoke test and GdUnit4 tests of the SDK.
 demos/               Example games built on the SDK (moving to their own repository later).
 project.godot        Opens this repository in Godot, to run the demos and tests.
 ```
@@ -31,6 +31,10 @@ robocopy addons\crowdy_sdk D:\path\to\game\addons\crowdy_sdk /MIR
 git submodule update --init --recursive
 .\native\build_windows.ps1 -VcpkgRoot D:\path\to\vcpkg
 godot --headless --path . res://tests/smoke_test.tscn
+.\addons\gdUnit4\runtest.cmd --godot_binary path\to\godot.exe -a res://tests
 ```
+
+`addons/gdUnit4/` is [GdUnit4](https://github.com/godot-gdunit-labs/gdUnit4) 6.2.3, the test
+framework of `tests/`; games do not copy it.
 
 Details in [native/README.md](native/README.md). Run the demos by opening this folder in Godot.

@@ -3,7 +3,8 @@
 Crowded Kingdoms accounts and realtime multiplayer for Godot 4.7, as a GDExtension over
 [CrowdyCPP](https://github.com/CrowdedKingdoms/CrowdyCPP) (v0.93). It wraps the native UDP
 replication client and CrowdyCPP's `WorldSession`, so a game gets presence, remote-actor tracking,
-events, text and voice chat and stored voxel state without writing netcode bookkeeping.
+events, text and voice chat and stored voxel state without writing netcode bookkeeping, and
+CrowdyCPP's Game Kit for matchmaking and turn-based game sessions run by the app's hubs.
 
 ## Install
 
@@ -87,7 +88,8 @@ Record acceptance only after the player accepted the documents in your UI.
 |---|---|
 | `identity: CrowdyIdentity` | The player's account. |
 | `session: CrowdyGameSession` | The realtime session; lives as long as the game, so connected signals survive restarts of the session. |
-| `start_session(config: CrowdySessionConfig = null, app_id := "") -> CrowdyResult` | Mints an app token and starts `session`. A coroutine: `await` it. |
+| `kit: CrowdyKit` | The Game Kit: matchmaking queues and game sessions. Started by `start_session()`. |
+| `start_session(config: CrowdySessionConfig = null, app_id := "") -> CrowdyResult` | Mints an app token, starts `session`, then `kit`. A coroutine: `await` it. |
 
 ### `CrowdyIdentity`
 
@@ -196,10 +198,95 @@ A `Resource` (create it in the FileSystem dock) with `chunk_size`, `send_rate_hz
 `connect_attempts` and `connect_timeout_ms`, each documented in the inspector.
 `world_to_chunk(position)` maps a world position to its chunk.
 
+### `CrowdyKit`
+
+CrowdyCPP's Game Kit: typed calls to the app's hubs on the platform's compute (ck-exec). The app
+must have the `matchmaker` and `session` starter hubs deployed; the SDK calls them and does not
+deploy them. `Crowdy.start_session()` starts the kit with the session's client, so it signs in
+with the same app token and refreshes it with the session. It opens its own hub connection on
+the first call.
+
+| Method | Description |
+|---|---|
+| `start(session) -> Error` | Starts on a started `CrowdyGameSession`; `ERR_UNCONFIGURED` otherwise. Restarting stops the previous kit first. |
+| `stop()` | Fails open requests with `NOT_STARTED` and ends every watch. Queues and sessions handed out stay, and work again after the next `start()`. |
+| `is_started() -> bool` | |
+| `queue(name) -> CrowdyMatchQueue` | The matchmaking queue `name` (`ranked`, `casual`, ...). One object per name, kept across restarts. |
+| `session(key) -> CrowdyKitSession` | The game session `key`, usually the one `CrowdyMatchQueue.matched` gave. One object per key. |
+| `get_player_id() -> int` | The signed-in player's id, as the hubs name players in `players`, `turn`, `host` and `winner`. |
+
+Results carry what the hub answered as `data`. A refusal's `error_code` is the hub's own code,
+lowercase as the hub names it (`not_your_turn`, `full`, `reserved`); a platform failure is upper
+case (`UNAVAILABLE`, `BUSY`, `TIMEOUT`, `NOT_FOUND` for a hub the app has not deployed). The kit
+resends a call that did not run, and a move resent after a lost reply is played once.
+
+Hub data is plain values: Dictionaries with String keys, Arrays, int, float, bool, String and
+null. A call given anything else (a `Vector2`, an `Object`, a `PackedByteArray`) fails with
+`INVALID_ARGUMENT` before it is sent. A whole number from a hub arrives as `int`, even one the
+hub wrote as a float (`2.0`), and map keys that were numbers arrive as Strings (`scores["17"]`).
+
+### `CrowdyMatchQueue`
+
+| Method | Description |
+|---|---|
+| `join(rating := 0, party := PackedInt64Array()) -> CrowdyRequest` | Joins (or updates the rating), alone or as a party's leader with the others' player ids. Refusals: `conflict` (a match to accept), `limit`, `forbidden`, `full`. |
+| `leave() -> CrowdyRequest` | Leaves the queue, a forming party, or a proposed match. |
+| `accept()`, `decline() -> CrowdyRequest` | Answers a proposed match. `matched` follows once everyone accepted; a decline puts the others back in the queue. |
+| `status() -> CrowdyRequest` | Asks for the player's place. |
+| `watch(interval_ms := 2000)`, `unwatch()` | Asks for the place every interval (at least 500 ms) while the player waits. The queue never publishes who waits, so a waiting player asks. |
+| `get_place() -> Dictionary` | The last place: `{state: "idle"}`, `party`, `queued`, `proposed`, or `{state: "matched", session}`. |
+
+Signals: `place_changed(place)` after every answer, `matched(session_key)` once a match is made.
+
+### `CrowdyKitSession`
+
+A session goes from lobby to result: players join, ready up, the host starts it, players act in
+turn under a time limit, and the hub keeps the score and names the winner.
+
+| Method | Description |
+|---|---|
+| `watch() -> CrowdyRequest` | Mirrors the session's state; `state_changed` fires with every change. |
+| `unwatch()` | |
+| `join()`, `leave() -> CrowdyRequest` | Refusals: `started`, `reserved` (a match's session takes its players only), `full`. |
+| `ready(ready := true) -> CrowdyRequest` | Refusal: `not_member` (join first). |
+| `start_game() -> CrowdyRequest` | The host, once everyone is ready. Refusals: `forbidden`, `not_ready`, `too_few_players`, `started`. |
+| `act(action: Dictionary) -> CrowdyRequest` | Plays the player's move; the `session` starter takes `{points}`, 0 to 3. Refusals: `not_your_turn`, `invalid_move`. |
+| `configure(config: Dictionary) -> CrowdyRequest` | Changes the config: the host, in the lobby. |
+| `get_state() -> Dictionary` | The last state seen: `{config, phase, reserved, players, ready, connected, host, turn, round, scores, winner, moves}`; empty before `watch()`. `phase` is `lobby`, then `playing`. |
+| `is_my_turn() -> bool`, `current_turn() -> int` | Whose turn it is while playing (0 otherwise), from the mirrored state. |
+
+Signal: `state_changed(state)`.
+
+```gdscript
+var queue := Crowdy.kit.queue("ranked")
+queue.matched.connect(func(key: String) -> void:
+	queue.unwatch()
+	var game := Crowdy.kit.session(key)
+	game.state_changed.connect(_show_state)
+	await game.watch().completed
+	await game.join().completed)
+var joined: CrowdyResult = await queue.join(1200).completed
+if joined.ok:
+	queue.watch()
+```
+
+`demos/kit_match/match.gd` in this repository plays a whole match.
+
 ## Not wrapped yet
 
 CrowdyCPP has more than this extension exposes: the voxel grid store (`ChunkStore`: dense
 16 × 16 × 16 grids, loading them around the player, writing them back), grid claims, channel voice
 (party and guild), video, choosing whose voice a player receives (speaker lists), channel and
-team management, the Game Kit (matchmaking, lobbies, leaderboards on ck-exec)
-and social sign-in. Each fits as another class beside `CrowdyIdentity` and `CrowdyGameSession`.
+team management, and social sign-in. Each fits as another class beside `CrowdyIdentity` and
+`CrowdyGameSession`.
+
+Of the Game Kit, only matchmaking and game sessions are wrapped. Not yet:
+
+- The developer paths: deploying the app's hubs (`topology()`), connecting as a developer, and
+  the admin endpoints (`MatchQueue::configure`, liveops `schedule`).
+- A party member confirming a party (`MatchJoin::leader`), and a queue's public counts
+  (`MatchQueue::counts()`, the `queue` topic).
+- The other modules: the world and liveops, NPC areas and pets, leaderboards, card tables,
+  tactics, encounters, minigames, instances, arenas, racing, territory, the economy (player,
+  inventory, wallet, progression, achievements, quests, crafting, loot, production, markets,
+  shops, trades), social (parties, guilds, chat), spectate, emotes and shard keys.

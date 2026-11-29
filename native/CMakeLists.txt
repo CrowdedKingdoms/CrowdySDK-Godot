@@ -55,6 +55,9 @@ add_library(crowdy_sdk SHARED
     src/crowdy_app_token.cpp
     src/crowdy_game_session.cpp
     src/crowdy_identity.cpp
+    src/crowdy_kit.cpp
+    src/crowdy_kit_session.cpp
+    src/crowdy_match_queue.cpp
     src/crowdy_request.cpp
     src/crowdy_result.cpp
     src/register_types.cpp

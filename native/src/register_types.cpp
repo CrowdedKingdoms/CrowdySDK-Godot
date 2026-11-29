@@ -3,6 +3,9 @@
 #include "crowdy_app_token.h"
 #include "crowdy_game_session.h"
 #include "crowdy_identity.h"
+#include "crowdy_kit.h"
+#include "crowdy_kit_session.h"
+#include "crowdy_match_queue.h"
 #include "crowdy_request.h"
 #include "crowdy_result.h"
 
@@ -26,6 +29,10 @@ void initialize_crowdy_sdk(ModuleInitializationLevel p_level) {
 	// Created through CrowdyIdentity.create(), so an identity always has a client.
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyIdentity);
 	GDREGISTER_CLASS(crowdy_godot::CrowdyGameSession);
+	GDREGISTER_CLASS(crowdy_godot::CrowdyKit);
+	// Handed out by CrowdyKit.queue() and CrowdyKit.session(), one per name.
+	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyMatchQueue);
+	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyKitSession);
 }
 
 void uninitialize_crowdy_sdk(ModuleInitializationLevel) {
