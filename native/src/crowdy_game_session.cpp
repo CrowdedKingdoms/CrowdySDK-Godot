@@ -366,6 +366,11 @@ void CrowdyGameSession::create_world() {
 	crowdy::session::WorldSessionConfig config = settings.world;
 	config.appId = game.token.appId;
 	config.onText = [this](const crowdy::replication::SpatialNotification &p_text) {
+		// The server also delivers text to its sender; like events, text is reported from other
+		// actors only, so a game shows its own lines when it sends them.
+		if (p_text.uuidArray() == world->actorUuid()) {
+			return;
+		}
 		const String text = to_godot(std::string_view(reinterpret_cast<const char *>(p_text.payload.data()), p_text.payload.size()));
 		queue_signal("text_received", to_actor_id(p_text.uuid), text);
 	};
