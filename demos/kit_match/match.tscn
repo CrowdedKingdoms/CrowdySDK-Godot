@@ -1,0 +1,86 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://demos/kit_match/match.gd" id="1_match"]
+[ext_resource type="Theme" path="res://demos/common/menu_theme.tres" id="2_theme"]
+
+[node name="KitMatch" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_match")
+
+[node name="Content" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -400.0
+offset_top = -250.0
+offset_right = 400.0
+offset_bottom = 250.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="Title" type="Label" parent="Content"]
+layout_mode = 2
+theme_type_variation = &"LargeLabel"
+text = "Kit Match: first to 10 points"
+horizontal_alignment = 1
+
+[node name="Status" type="Label" parent="Content"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Details" type="Label" parent="Content"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Actions" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="FindButton" type="Button" parent="Content/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"LargeButton"
+text = "Find match"
+
+[node name="ReadyButton" type="Button" parent="Content/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"LargeButton"
+text = "Ready"
+
+[node name="StartButton" type="Button" parent="Content/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"LargeButton"
+text = "Start"
+
+[node name="Points" type="HBoxContainer" parent="Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="BackButton" type="Button" parent="Content"]
+layout_mode = 2
+theme_type_variation = &"LargeButton"
+text = "Back"
+
+[connection signal="pressed" from="Content/Actions/FindButton" to="." method="_on_find_button_pressed"]
+[connection signal="pressed" from="Content/Actions/ReadyButton" to="." method="_on_ready_button_pressed"]
+[connection signal="pressed" from="Content/Actions/StartButton" to="." method="_on_start_button_pressed"]
+[connection signal="pressed" from="Content/BackButton" to="." method="_on_back_button_pressed"]

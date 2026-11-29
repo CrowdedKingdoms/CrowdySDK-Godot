@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="DemoInfo" format=3]
+
+[ext_resource type="Script" path="res://demos/common/demo_info.gd" id="1_demo_info"]
+
+[resource]
+script = ExtResource("1_demo_info")
+title = "Kit Match"
+world_scene = "res://demos/kit_match/match.tscn"
+playable_offline = false

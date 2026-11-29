@@ -11,3 +11,5 @@ extends Resource
 @export_file("*.tscn") var online_scene := ""
 ## The settings its Crowdy session starts with when played online.
 @export var session_config: CrowdySessionConfig
+## Whether the main menu offers it offline. A demo built on the hubs has nothing to play alone.
+@export var playable_offline := true

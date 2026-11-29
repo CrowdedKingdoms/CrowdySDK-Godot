@@ -18,6 +18,7 @@ static func open(tree: SceneTree) -> void:
 
 func _ready() -> void:
 	Crowdy.session.stop()
+	Crowdy.kit.stop()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	for demo in demos:
 		demo_list.add_child(_create_row(demo))
@@ -32,7 +33,8 @@ func _create_row(demo: DemoInfo) -> HBoxContainer:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(title)
 	row.add_child(_create_button("Online", func() -> void: LoginMenu.open(get_tree(), demo)))
-	row.add_child(_create_button("Offline", func() -> void: get_tree().change_scene_to_file(demo.world_scene)))
+	if demo.playable_offline:
+		row.add_child(_create_button("Offline", func() -> void: get_tree().change_scene_to_file(demo.world_scene)))
 	return row
 
 
