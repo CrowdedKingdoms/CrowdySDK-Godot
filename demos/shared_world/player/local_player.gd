@@ -4,6 +4,9 @@ extends Player
 @export var speed := 5.0
 @export var mouse_sens := 0.002
 
+## Off while the player types in the chat, so typed keys do not move them.
+var controls_enabled := true
+
 var yaw := 0.0
 var pitch := 0.0
 
@@ -21,17 +24,19 @@ func _input(event) -> void:
 		
 		cam_pivot.rotation.x = pitch
 
-	elif event is InputEventKey and event.pressed:
+	elif event is InputEventKey and event.pressed and controls_enabled:
 		if event.keycode == KEY_ESCAPE:
 			MainMenu.open(get_tree())
 
 func _physics_process(delta: float) -> void:
-	var input_dir := Input.get_vector(
-		"move_left",
-		"move_right",
-		"move_forward",
-		"move_back"
-	)
+	var input_dir := Vector2.ZERO
+	if controls_enabled:
+		input_dir = Input.get_vector(
+			"move_left",
+			"move_right",
+			"move_forward",
+			"move_back"
+		)
 	
 	if input_dir.length() > 0:
 		state = State.WALKING

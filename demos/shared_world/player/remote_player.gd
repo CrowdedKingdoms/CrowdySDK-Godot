@@ -10,6 +10,8 @@ var _target_position: Vector3
 var _target_yaw: float
 var _has_target := false
 
+@onready var name_tag: Label3D = $NameTag
+
 
 func apply_state(bytes: PackedByteArray) -> void:
 	var decoded := Player.decode_state(bytes)
@@ -24,6 +26,9 @@ func apply_state(bytes: PackedByteArray) -> void:
 		rotation.y = _target_yaw
 	state = decoded.state
 	update_model_animation(0.0)
+	if player_name != decoded.name:
+		player_name = decoded.name
+		name_tag.text = player_name
 
 
 func _physics_process(delta: float) -> void:

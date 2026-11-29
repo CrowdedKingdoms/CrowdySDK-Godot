@@ -8,3 +8,10 @@ script = ExtResource("2_remote")
 
 [node name="Camera3D" parent="SpringArm3D" index="0"]
 current = false
+
+[node name="NameTag" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
+billboard = 1
+no_depth_test = true
+font_size = 48
+outline_size = 12
