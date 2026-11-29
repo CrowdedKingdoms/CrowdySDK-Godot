@@ -14,5 +14,6 @@ windows.x86_64 = "res://addons/crowdy_sdk/bin/crowdy_sdk.windows.x86_64.dll"
 windows.x86_64 = {
 "res://addons/crowdy_sdk/bin/libcurl.dll": "",
 "res://addons/crowdy_sdk/bin/libcrypto-3-x64.dll": "",
+"res://addons/crowdy_sdk/bin/opus.dll": "",
 "res://addons/crowdy_sdk/bin/z.dll": ""
 }

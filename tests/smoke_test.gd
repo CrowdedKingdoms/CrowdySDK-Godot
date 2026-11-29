@@ -79,6 +79,10 @@ func _test_session() -> void:
 	var voxels: CrowdyResult = await _session.fetch_voxels(Vector3i.ZERO, Vector3i.ONE).completed
 	_check(voxels.error_code == "NOT_STARTED", "fetch_voxels() before start() is refused (got %s)" % voxels)
 	_check(_session.has_signal("voxel_updated"), "the session reports voxel edits with voxel_updated")
+	var silence := PackedVector2Array()
+	silence.resize(960)
+	_check(_session.send_voice(silence, 48000.0) == ERR_UNCONFIGURED and _session.end_voice() == ERR_UNCONFIGURED, "send_voice() and end_voice() before start() return ERR_UNCONFIGURED")
+	_check(CrowdyGameSession.VOICE_SAMPLE_RATE == 48000 and _session.has_signal("voice_received"), "voice_received delivers 48 kHz samples")
 	_check(_session.get_remote_actors().is_empty() and _session.get_actor_id().is_empty(), "no actors before start()")
 	_session = null
 
