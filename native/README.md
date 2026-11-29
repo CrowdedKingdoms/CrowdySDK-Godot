@@ -16,12 +16,12 @@ native/
 
 ## Build (Windows)
 
-Visual Studio 2022 or newer with the C++ workload, and vcpkg with libcurl, OpenSSL and libopus
-(voice chat):
+Visual Studio 2022 or newer with the C++ workload, and vcpkg with libcurl (with WebSockets, for the
+Game Kit's hub connection), OpenSSL and libopus (voice chat):
 
 ```powershell
 git submodule update --init --recursive
-vcpkg install curl openssl opus --triplet x64-windows
+vcpkg install curl[websockets] openssl opus --triplet x64-windows
 .\native\build_windows.ps1 -VcpkgRoot D:\path\to\vcpkg
 godot --headless --path . res://tests/smoke_test.tscn
 .\addons\gdUnit4\runtest.cmd --godot_binary path\to\godot.exe -a res://tests

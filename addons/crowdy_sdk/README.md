@@ -200,9 +200,10 @@ A `Resource` (create it in the FileSystem dock) with `chunk_size`, `send_rate_hz
 
 ### `CrowdyKit`
 
-CrowdyCPP's Game Kit: typed calls to the app's hubs on the platform's compute (ck-exec). The app
-must have the `matchmaker` and `session` starter hubs deployed; the SDK calls them and does not
-deploy them. `Crowdy.start_session()` starts the kit with the session's client, so it signs in
+CrowdyCPP's Game Kit ([docs](https://docs.crowdedkingdoms.com/game-kit/intro)): typed calls to
+the app's hubs on the platform's compute (ck-exec). The app must have the starter hubs deployed:
+`world`, `matchmaker` and `session`, by an org admin with `manage_compute` (the kit's
+`topology.deploy`). The SDK calls them and does not deploy them. `Crowdy.start_session()` starts the kit with the session's client, so it signs in
 with the same app token and refreshes it with the session. It opens its own hub connection on
 the first call.
 

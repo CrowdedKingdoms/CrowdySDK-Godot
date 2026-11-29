@@ -6,8 +6,9 @@ Online only: play it from the main menu with **Kit Match > Online**.
 
 ## Before you play
 
-The app (`crowdy/app_id`) must have the `matchmaker` and `session` starter hubs deployed. The SDK
-does not deploy them. Without them, Find match fails with `NOT_FOUND`.
+The app (`crowdy/app_id`) must have the `world`, `matchmaker` and `session` starter hubs deployed
+([Game Kit deploy](https://docs.crowdedkingdoms.com/game-kit/deploy)). The SDK does not deploy
+them. Without them, Find match fails with `NOT_FOUND`.
 
 ## Play a match
 

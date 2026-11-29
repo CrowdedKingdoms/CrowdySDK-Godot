@@ -3,6 +3,7 @@
 #include "conversions.h"
 
 #include <crowdy/graphql/json.hpp>
+#include <crowdy/graphql/websocket.hpp>
 
 #include <godot_cpp/core/class_db.hpp>
 
@@ -24,6 +25,9 @@ Error CrowdyKit::start(const Ref<CrowdyGameSession> &p_session) {
 	if (!game.ok()) {
 		return ERR_UNCONFIGURED;
 	}
+	// The hub connection is a WebSocket; without the transport every call would fail UNAVAILABLE.
+	ERR_FAIL_COND_V_MSG(!crowdy::graphql::curlWebSocketTransportAvailable(), ERR_UNAVAILABLE,
+			"This build of the Crowdy SDK has no WebSocket transport, which the Game Kit needs. Rebuild it with libcurl's WebSockets (vcpkg: curl[websockets]).");
 	stop();
 
 	client = game.client;
