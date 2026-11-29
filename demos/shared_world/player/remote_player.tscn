@@ -3,6 +3,9 @@
 [ext_resource type="PackedScene" uid="uid://cj23t62puuypf" path="res://demos/shared_world/player/player.tscn" id="1_player"]
 [ext_resource type="Script" uid="uid://duw4saxgc8mod" path="res://demos/shared_world/player/remote_player.gd" id="2_remote"]
 
+[sub_resource type="AudioStreamGenerator" id="AudioStreamGenerator_voice"]
+mix_rate = 48000.0
+
 [node name="RemotePlayer" instance=ExtResource("1_player")]
 script = ExtResource("2_remote")
 
@@ -15,3 +18,19 @@ billboard = 1
 no_depth_test = true
 font_size = 48
 outline_size = 12
+
+[node name="TalkingIcon" type="Label3D" parent="."]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.65, 0)
+billboard = 1
+no_depth_test = true
+modulate = Color(0.4, 1, 0.5, 1)
+text = "((( talking )))"
+font_size = 36
+outline_size = 10
+
+[node name="Voice" type="AudioStreamPlayer3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+stream = SubResource("AudioStreamGenerator_voice")
+unit_size = 4.0
+max_distance = 48.0

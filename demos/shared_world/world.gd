@@ -1,12 +1,15 @@
 extends Node3D
 ## The world: the local player, plus one RemotePlayer per actor of the Crowdy session, and
-## proximity text chat with them. Offline (no session started) it is just the local player.
+## proximity text and voice chat with them. Offline (no session started) it is just the local
+## player.
 
 const REMOTE_PLAYER_SCENE := preload("res://demos/shared_world/player/remote_player.tscn")
 const SESSION_CONFIG := preload("res://demos/shared_world/session_config.tres")
 
 @onready var local_player: LocalPlayer = $Player
 @onready var chat: ChatPanel = $Hud/ChatPanel
+@onready var talking_indicator: Label = $Hud/TalkingIndicator
+@onready var push_to_talk: PushToTalk = $PushToTalk
 
 ## Actor id -> RemotePlayer.
 var _remote_players := {}
@@ -19,10 +22,12 @@ func _ready() -> void:
 	session.actor_updated.connect(_on_actor_updated)
 	session.actor_left.connect(_on_actor_left)
 	session.text_received.connect(_on_text_received)
+	session.voice_received.connect(_on_voice_received)
 	session.send_rejected.connect(_on_send_rejected)
 	chat.message_submitted.connect(_on_chat_submitted)
-	chat.typing_changed.connect(func(typing: bool) -> void: local_player.controls_enabled = not typing)
-	chat.add_notice("Press Enter to chat with the players near you.")
+	chat.typing_changed.connect(_on_chat_typing_changed)
+	chat.add_notice("Press Enter to chat with the players near you, hold V to talk.")
+	push_to_talk.talking_changed.connect(talking_indicator.set_visible)
 
 	if session.get_state() == CrowdyGameSession.STATE_CONNECTED:
 		_join()
@@ -79,13 +84,29 @@ func _on_chat_submitted(text: String) -> void:
 		chat.add_notice("Could not send: %s." % error_string(sent))
 
 
+func _on_chat_typing_changed(typing: bool) -> void:
+	local_player.controls_enabled = not typing
+	if typing:
+		push_to_talk.stop()
+
+
 func _on_text_received(sender_id: String, text: String) -> void:
 	chat.add_message(_display_name(sender_id), text)
+
+
+func _on_voice_received(sender_id: String, samples: PackedVector2Array) -> void:
+	var remote_player: RemotePlayer = _remote_players.get(sender_id)
+	if remote_player:
+		remote_player.play_voice(samples)
 
 
 func _on_send_rejected(error_code: String, send_kind: String) -> void:
 	if send_kind == "text":
 		chat.add_notice("Your message was refused (%s). This app may not allow text chat." % error_code)
+	elif send_kind == "voice" and push_to_talk.allowed:
+		# Every frame sent before the refusal arrived is refused too; tell the player once.
+		push_to_talk.refuse()
+		chat.add_notice("Your voice was refused (%s). Voice chat is off for this app or account." % error_code)
 
 
 func _on_session_state_changed(state: CrowdyGameSession.State) -> void:
