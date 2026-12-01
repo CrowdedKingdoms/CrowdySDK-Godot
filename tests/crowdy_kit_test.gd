@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## Offline tests of CrowdyKit, the objects it hands out (queues, sessions, ratings, room
-## directories, rooms, topics) and the Dictionary to hub data conversion behind their calls.
+## Offline tests of CrowdyKit, the objects it hands out (queues, sessions, ratings,
+## leaderboards, room directories, rooms, topics) and the Dictionary to hub data conversion behind their calls.
 ## No account or hub is needed: a stopped kit runs every check before it would send, so a call
 ## that passes the checks fails with NOT_STARTED and one that does not with INVALID_ARGUMENT.
 ##
@@ -167,6 +167,25 @@ func test_ratings_check_arguments_first() -> void:
 	]:
 		assert_str(_complete(call.call()).error_code).is_equal("INVALID_ARGUMENT")
 
+
+func test_one_leaderboard_object_per_name() -> void:
+	var board := _kit.leaderboard("weekly")
+	assert_object(_kit.leaderboard("weekly")).is_same(board)
+	assert_object(_kit.leaderboard("all-time")).is_not_same(board)
+	assert_str(board.get_name()).is_equal("weekly")
+
+
+func test_stopped_leaderboard_refuses_calls() -> void:
+	var board := _kit.leaderboard("weekly")
+	for call: Callable in [board.top, board.top.bind(20, 40), board.around, board.around.bind(2, 17), board.me, board.season, board.watch]:
+		assert_str(_complete(call.call()).error_code).is_equal("NOT_STARTED")
+	assert_dict(board.get_board()).is_empty()
+
+
+func test_leaderboard_checks_arguments_first() -> void:
+	var board := _kit.leaderboard("weekly")
+	for call: Callable in [board.top.bind(-1), board.top.bind(10, -1), board.around.bind(-1), board.around.bind(5, -17)]:
+		assert_str(_complete(call.call()).error_code).is_equal("INVALID_ARGUMENT")
 
 func test_stopped_directory_refuses_calls() -> void:
 	var directory := _kit.rooms()

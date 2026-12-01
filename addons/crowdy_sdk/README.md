@@ -3,8 +3,9 @@
 Crowded Kingdoms accounts and realtime multiplayer for Godot 4.7, as a GDExtension over
 [CrowdyCPP](https://github.com/CrowdedKingdoms/CrowdyCPP) (v0.93). It wraps the native UDP
 replication client and CrowdyCPP's `WorldSession`, so a game gets presence, remote-actor tracking,
-events, text and voice chat and stored voxel state without writing netcode bookkeeping, and
-CrowdyCPP's Game Kit for matchmaking and turn-based game sessions run by the app's hubs.
+events, text and voice chat and stored voxel state without writing netcode bookkeeping,
+CrowdyCPP's Game Kit for matchmaking and turn-based game sessions run by the app's hubs, and
+the player's safety controls (contacts, blocks, reports, voice and video reach).
 
 ## Install
 
@@ -80,6 +81,66 @@ The platform checks every app-token mint. Branch on `error_code`:
 
 Record acceptance only after the player accepted the documents in your UI.
 
+## Other ways to sign in
+
+Besides email and password, the platform signs players in with an emailed one-time link
+(passwordless) and with social providers. Each answers the same `{user_id, email, gamertag}` as
+`sign_in()` and keeps the player signed in the same way; the account gates above apply to all
+of them.
+
+- **Emailed link.** `request_sign_in_link(email, redirect_uri)` emails a link that opens
+  `redirect_uri` (an origin the platform allows for the app; the platform's own sign-in page when
+  empty) with a one-time token. The game passes that token to `complete_sign_in_link(token)`, so
+  it needs a page at `redirect_uri` that hands the token to the game (or shows it for the player
+  to paste). The link creates the account on the first sign-in.
+- **Social providers.** Show a button for each provider `fetch_sign_in_providers()` lists, never a
+  fixed list: on 2026-12-01 the dev and prod platforms listed none, so social sign-in could not
+  be tried yet. `start_social_sign_in(provider, redirect_uri)` answers the provider's
+  `authorize_url` and a `state`; open the URL (`OS.shell_open()`). The provider sends the player's
+  browser back to `redirect_uri` with a `code` and the same `state`, which the game passes to
+  `complete_social_sign_in(provider, code, state)`. `redirect_uri` must be a callback registered
+  for the app, and the game must receive what arrives there: a desktop game usually listens on a
+  loopback address (`http://127.0.0.1:<port>/callback`) with a `TCPServer`, a mobile game uses its
+  own URL scheme. Whether the platform accepts a loopback callback for an app is for the app's
+  admins to set up and was not tried.
+- **Adding a way to sign in.** A signed-in player adds a social sign-in with the same start, then
+  `link_identity(provider, code, state)` instead of `complete_social_sign_in()`, and a password
+  with `set_password()`. `fetch_linked_identities()` lists them and `unlink_identity()` removes one.
+
+## Managing the account
+
+Each of these needs the player signed in (`is_signed_in()`), and refuses with `UNAUTHENTICATED`
+once the session has expired.
+
+- **Gamertag.** `change_gamertag(gamertag, disambiguation)` sets the name other players see. A
+  gamertag is 1 to 64 characters, its disambiguation at most 128, and the pair is unique on the
+  platform: a change to a pair another player has is refused, so offer a disambiguation. An empty disambiguation is a name with none. The platform keeps the old names'
+  history. Rooms find players by the name they had when their game last called
+  `Crowdy.kit.rooms().watch_invites()`, so call it again after a change.
+- **Password.** `change_password(current, new)` refuses with `INVALID_CURRENT_PASSWORD` for a
+  wrong current password and `PASSWORD_NOT_SET` for an account without one (use
+  `set_password()`, which refuses `PASSWORD_ALREADY_SET` the other way round). Neither signs the
+  player out: treat them as typing mistakes, not as an expired session. A forgotten password goes
+  through `request_password_reset(email)` and the emailed page.
+- **Sessions.** `sign_out()` ends this device's session; `sign_out_everywhere()` ends all of
+  them, for a player who thinks someone else has their account. The app tokens minted from them
+  end too: call `Crowdy.kit.stop()`, `Crowdy.safety.stop()` and `Crowdy.session.stop()` after
+  either.
+- **Deleting the account.** `delete_account()` closes the account at once and erases its player
+  data within minutes: the profile, sign-ins, hubs' data, contacts and blocks, memberships.
+  Purchases, billing and legal records stay, and world edits stay under an anonymous id. It cannot
+  be undone: ask the player to confirm, and stop the kit, safety and session afterwards.
+
+```gdscript
+func _on_rename_pressed() -> void:
+	var result: CrowdyResult = await Crowdy.identity.change_gamertag(name_edit.text, tag_edit.text).completed
+	if not result.ok:
+		status.text = result.error_message  # taken: suggest a disambiguation
+		return
+	status.text = "You are now %s" % result.data.gamertag
+	if Crowdy.kit.is_started():
+		Crowdy.kit.rooms().watch_invites()  # findable under the new name
+
 ## API
 
 ### `Crowdy` (autoload)
@@ -89,7 +150,8 @@ Record acceptance only after the player accepted the documents in your UI.
 | `identity: CrowdyIdentity` | The player's account. |
 | `session: CrowdyGameSession` | The realtime session; lives as long as the game, so connected signals survive restarts of the session. |
 | `kit: CrowdyKit` | The Game Kit: matchmaking, game sessions, ratings, rooms, and any hub of the app. Started by `start_session()`. |
-| `start_session(config: CrowdySessionConfig = null, app_id := "") -> CrowdyResult` | Mints an app token, starts `session`, then `kit`. A coroutine: `await` it. |
+| `safety: CrowdySafety` | The player's safety controls in the app: voice and video reach, contacts, blocks, reports. Started by `start_session()`. |
+| `start_session(config: CrowdySessionConfig = null, app_id := "") -> CrowdyResult` | Mints an app token, starts `session`, then `kit` and `safety`. A coroutine: `await` it. |
 
 ### `CrowdyIdentity`
 
@@ -100,7 +162,20 @@ Created with `CrowdyIdentity.create(api_url, persist_session)`; `Crowdy.identity
 | `sign_in(email, password)` | `{user_id, email, gamertag}` |
 | `register_user(email, password, gamertag = "")` | `{user_id, email, gamertag}` |
 | `sign_out()` | — (the local session ends immediately) |
+| `sign_out_everywhere()` | — Ends every session of the account, on every device, and every app token minted from one; this one ends too. |
+| `fetch_sign_in_providers()` | `PackedStringArray` of the social providers the platform has enabled (`google`, `apple`, `discord`); empty when none is. See [Other ways to sign in](#other-ways-to-sign-in). |
+| `start_social_sign_in(provider, redirect_uri)` | `{authorize_url, state}`: open `authorize_url` in the browser. |
+| `complete_social_sign_in(provider, code, state)` | `{user_id, email, gamertag}`, signed in. Creates the account on the first sign-in. |
+| `request_sign_in_link(email, redirect_uri = "")` | — Emails a one-time sign-in link (creating the account on first sign-in). Succeeds whether or not the address has an account. |
+| `complete_sign_in_link(token)` | `{user_id, email, gamertag}`, signed in with the link's one-time token. |
 | `fetch_profile()` | `{user_id, email, gamertag, disambiguation, is_confirmed, age_bracket, country}` |
+| `change_gamertag(gamertag, disambiguation = "")` | `{gamertag, disambiguation}`. See [Managing the account](#managing-the-account). |
+| `change_password(current_password, new_password)` | — Every other session of the account ends; this one stays. |
+| `set_password(password)` | — Adds a password to an account made by an emailed link or a social provider. |
+| `fetch_linked_identities()` | Array of `{identity_id, provider, email, email_verified, created_at, last_sign_in_at}`: the ways the player signs in (`provider` is a social provider, `email` for links or `password`). |
+| `link_identity(provider, code, state)` | The new `{identity_id, ...}`: adds a social sign-in to the signed-in account, from a `start_social_sign_in()` callback. |
+| `unlink_identity(identity_id)` | `true` once removed. The last way to sign in cannot be removed. |
+| `delete_account()` | — Deletes the account and erases its player data. Cannot be undone. |
 | `fetch_player_profiles(players: PackedInt64Array)` | Other players' public names, to show instead of ids: `{<player id>: {gamertag, disambiguation}}` for up to 100 players (ids with no account are left out; none answers `{}` without a request). A player id is the platform user id (`Crowdy.kit.get_player_id()`, the ids in rooms, invites and queues). |
 | `resend_confirmation_email(email)` | — |
 | `request_password_reset(email)` | — |
@@ -168,7 +243,8 @@ Text and voice reach the players near the local actor; neither names its sender 
   sender and, for voice, the receiver too. A refused send arrives as `send_rejected` with
   `UNAUTHORIZED` and `send_kind` `text` or `voice`. Players under 18 have voice off by default,
   and a player's own voice settings (off, contacts, everyone) can refuse it as well: offer the
-  microphone only when sending is allowed, and show the refusal.
+  microphone only when sending is allowed (`Crowdy.safety.fetch_settings()`, see
+  [`CrowdySafety`](#crowdysafety)), and show the refusal.
 - The microphone needs Project Settings > Audio > Driver > **Enable Input**.
 
 #### Voxels
@@ -199,11 +275,69 @@ A `Resource` (create it in the FileSystem dock) with `chunk_size`, `send_rate_hz
 `connect_attempts` and `connect_timeout_ms`, each documented in the inspector.
 `world_to_chunk(position)` maps a world position to its chunk.
 
+### `CrowdySafety`
+
+The player's own safety controls in the app being played: who hears and sees them, their
+contacts, the players they blocked, a parent's consent to voice or video, and reports to the
+app's moderators. The realtime servers enforce all of it (blocks in both directions, the scopes
+on sending and receiving, the cap for players under 18), and a change reaches the player's live
+sessions within a second, so the game only offers the controls and shows the state.
+
+The calls need the app token: `Crowdy.start_session()` starts `Crowdy.safety` with the
+session's, and every call before that fails with `NOT_STARTED`. Players are named by their
+platform user id, the id `Crowdy.kit.get_player_id()`, rooms and queues use; show names with
+`Crowdy.identity.fetch_player_profiles()`.
+
+| Method | `data` on success |
+|---|---|
+| `start(session) -> Error`, `stop()`, `is_started() -> bool` | Like `CrowdyKit`'s. `stop()` fails open requests with `NOT_STARTED`. |
+| `fetch_settings()` | The player's voice and video settings, below. |
+| `set_settings(choices: Dictionary)` | Changes the player's choices, any of `voice_send`, `voice_receive`, `video_send`, `video_receive`, each a `Scope`; a key left out keeps its choice. Answers the new settings. |
+| `request_parental_consent(medium: Medium, parent_email)` | For a player under 18: the consent service emails the parent, and once they consent the medium opens up to `SCOPE_CONTACTS`. `{status: ConsentStatus}`. Refusals: `PARENTAL_CONSENT_UNAVAILABLE`, `RATE_LIMITED` (three requests an hour). |
+| `fetch_contacts()` | The accepted contacts, newest first: Array of `{player, accepted, created_at, accepted_at}`. |
+| `fetch_contact_requests()` | Requests waiting for an answer, incoming first: Array of `{player, incoming, created_at}`. |
+| `request_contact(player)` | Asks a player to be a contact: `{player, accepted, created_at, accepted_at}`, accepted at once when they had asked too. Refusals: `SOCIAL_LIMIT_REACHED`, `NOT_FOUND`. |
+| `accept_contact(player)` | Accepts their request; both are contacts. `NOT_FOUND` when they did not ask. |
+| `remove_contact(player)` | Removes a contact, declines their request or cancels the player's own. `true`, or `false` when there was nothing. |
+| `fetch_blocks()` | The blocked players, newest first: Array of `{player, created_at}`. |
+| `block_player(player)` | Nothing passes between the two players, either way, and any contact between them goes. The blocked player is not told. `{player, created_at}`. |
+| `unblock_player(player)` | Lifts the block (a removed contact does not come back). `true`, or `false` when there was none. |
+| `report_player(player, reason: ReportReason, details := "", occurred_at := "", actor_id := "")` | Reports a player to the app's moderators; the reported player is not told. `details` is the player's own words (at most 1,000 characters), `occurred_at` when it happened (ISO-8601, within the past year; empty is now), `actor_id` the reported player's actor in the session when known. The report covers both players' recorded sessions from 15 minutes before. `{report_id, filed_at}`. Refusal: `RATE_LIMITED` (20 reports an hour). |
+
+**Settings.** `fetch_settings()` and `set_settings()` answer `{is_minor, voice_send, voice_receive,
+video_send, video_receive, choices, voice_allowed, video_allowed, voice_consent, video_consent,
+updated_at}`. The four scopes are what the servers enforce: the player's choice, never more than
+`voice_allowed` / `video_allowed`. `choices` holds only what the player picked (a medium left at
+the default, everyone, has no key); a choice above what is allowed is kept and applies up to the
+cap, so a player can only ever lower what they send and receive. A player under 18 (`is_minor`)
+has voice and video at `SCOPE_OFF` until a parent consents (`voice_consent`, `video_consent`),
+then at most `SCOPE_CONTACTS`.
+
+Enums: `Scope` (`SCOPE_OFF`, `SCOPE_CONTACTS`, `SCOPE_EVERYONE`), `Medium` (`MEDIUM_VOICE`,
+`MEDIUM_VIDEO`), `ConsentStatus` (`CONSENT_REQUESTED`, `CONSENT_ALREADY_GRANTED`,
+`CONSENT_NOT_REQUIRED`: the last two send no email), `ReportReason` (`REASON_CHILD_SAFETY`,
+`REASON_HARASSMENT`, `REASON_SEXUAL_CONTENT`, `REASON_HATE`, `REASON_SELF_HARM`,
+`REASON_CHEATING`, `REASON_OTHER`).
+
+```gdscript
+# A "Mute and block" button on another player's name tag.
+func _on_block_pressed(player_id: int) -> void:
+	var result: CrowdyResult = await Crowdy.safety.block_player(player_id).completed
+	if not result.ok:
+		status.text = result.error_message
+
+# Voice only from contacts, and the microphone offered only when voice can be sent.
+var settings: CrowdyResult = await Crowdy.safety.set_settings(
+		{"voice_send": CrowdySafety.SCOPE_CONTACTS, "voice_receive": CrowdySafety.SCOPE_CONTACTS}).completed
+if settings.ok:
+	mic_button.visible = settings.data.voice_send != CrowdySafety.SCOPE_OFF
+```
+
 ### `CrowdyKit`
 
 CrowdyCPP's Game Kit ([docs](https://docs.crowdedkingdoms.com/game-kit/intro)): typed calls to
 the app's hubs on the platform's compute (ck-exec). The app must have the starter hubs deployed:
-`world`, `matchmaker` and `session`, by an org admin with `manage_compute` (the kit's
+`world`, `matchmaker` and `session` (and `leaderboard` for `CrowdyLeaderboard`), by an org admin with `manage_compute` (the kit's
 `topology.deploy`). The SDK calls them and does not deploy them. `Crowdy.start_session()` starts the kit with the session's client, so it signs in
 with the same app token and refreshes it with the session. It opens its own hub connection on
 the first call.
@@ -217,6 +351,7 @@ the first call.
 | `ranked_queue(pool) -> CrowdyMatchQueue` | The app's `ranked` queue for rating pool `pool` (`chess:ranked`): matches by the `rating` hub's ratings and hands out ranked rooms (see Ratings and rooms). One object per pool. |
 | `session(key) -> CrowdyKitSession` | The game session `key`, usually the one `CrowdyMatchQueue.matched` gave. One object per key. |
 | `ratings(pool) -> CrowdyRatings` | The Elo ratings of `pool`, usually a queue's name (`chess:ranked`). One object per pool. |
+| `leaderboard(name) -> CrowdyLeaderboard` | The board `name` of the `leaderboard` starter hub (`weekly`). One object per name. |
 | `rooms(directory := "main") -> CrowdyRoomDirectory` | Creates, lists and finds rooms, and holds the player's invites. One object per directory. |
 | `room(key) -> CrowdyRoom` | The room `key`: players, spectators, invites, turns and moves of one game. One object per key. |
 | `topic(node_type, key, topic) -> CrowdyHubTopic` | Mirrors a public topic of any hub, for the app's own hubs. One object per topic. |
@@ -279,6 +414,33 @@ if joined.ok:
 ```
 
 `demos/kit_match/match.gd` in this repository plays a whole match.
+
+### `CrowdyLeaderboard`
+
+A board of the app's `leaderboard` starter hub: scores ranked best first, in seasons the board's
+schedule rolls (a new season starts empty). Players only read boards. A score comes from a hub
+that decided it (a game hub calls the board's `submit` when a match ends); a player's own
+`submit` is refused, so a client cannot post a score it made up. The hub must be deployed with
+the app's other starters, and some hub of the app must submit to it: the `rating` and `room`
+hubs in this repository do not. Board settings (`keep`, `order`, `top_size`, `season_cron`,
+`max_entries`) are the developer's, not the game's.
+
+| Method | Description |
+|---|---|
+| `top(limit := 0, offset := 0) -> CrowdyRequest` | A page of the board from `offset`: Array of `{rank, player, score}`, best first. A `limit` of 0 is the board's top size. |
+| `around(radius := 5, player := 0) -> CrowdyRequest` | The entries ranked within `radius` of `player`, or of the player themself with 0: Array of `{rank, player, score}`. |
+| `me() -> CrowdyRequest` | The player's own `{rank, player, score}`, or null without a score this season. |
+| `season() -> CrowdyRequest` | `{season, started, entries, last}`: the season's number, its start (Unix milliseconds), how many players have a score, and `last`, which the starter fills from the season before (empty in the first season). |
+| `watch() -> CrowdyRequest`, `unwatch()`, `get_board() -> Dictionary` | Mirrors the public `board` topic: `{season, season_started, entries, top}`, `top` being the board's top entries. |
+
+Signal: `board_changed(board)`.
+
+```gdscript
+var weekly := Crowdy.kit.leaderboard("weekly")
+weekly.board_changed.connect(func(board: Dictionary) -> void: _show_top(board.top))
+await weekly.watch().completed
+var mine: CrowdyResult = await weekly.around(3).completed  # the player and three either side
+```
 
 ### Ratings and rooms
 
@@ -420,19 +582,22 @@ Signals: `state_changed(state)`, `event_received(event)` (the topic's `event` me
 CrowdyCPP has more than this extension exposes: the voxel grid store (`ChunkStore`: dense
 16 × 16 × 16 grids, loading them around the player, writing them back), grid claims, channel voice
 (party and guild), video, choosing whose voice a player receives (speaker lists), channel and
-team management, and social sign-in. Each fits as another class beside `CrowdyIdentity` and
-`CrowdyGameSession`.
+team management, completing an emailed confirmation or password reset in the game
+(`confirmEmail`, `resetPassword`: the emailed pages do it), and the app's safety-log notice a game
+shows while sessions are recorded (`admin().apps().recording(appId)`). Each fits as another class
+beside `CrowdyIdentity` and `CrowdyGameSession`.
 
-Of the Game Kit, matchmaking, game sessions, ratings and rooms have classes; any other hub
+Of the Game Kit, matchmaking, game sessions, ratings, leaderboards and rooms have classes; any other hub
 (starter or the app's own) is reached with `CrowdyKit.call_hub()` and `CrowdyKit.topic()`.
 Not wrapped yet:
 
 - The developer paths: deploying the app's hubs (`topology()`), connecting as a developer, and
-  the admin endpoints (`MatchQueue::configure`, liveops `schedule`).
+  the admin endpoints (`MatchQueue::configure`, liveops `schedule`, a leaderboard's `submit`,
+  `configure` and `roll`).
 - A party member confirming a party (`MatchJoin::leader`), and a queue's public counts
   (`MatchQueue::counts()`, the `queue` topic).
 - Private state of other hubs (a hand of cards: `PrivateState`), except a room's and invites.
-- Typed classes for the other modules: the world and liveops, NPC areas and pets, leaderboards, card tables,
+- Typed classes for the other modules: the world and liveops, NPC areas and pets, card tables,
   tactics, encounters, minigames, instances, arenas, racing, territory, the economy (player,
   inventory, wallet, progression, achievements, quests, crafting, loot, production, markets,
   shops, trades), social (parties, guilds, chat), spectate, emotes and shard keys.

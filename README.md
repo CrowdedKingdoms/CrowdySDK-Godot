@@ -7,6 +7,7 @@ on the CrowdyCPP C++ SDK.
 addons/crowdy_sdk/   The SDK. This folder is all a game needs.
 native/              C++ source of the addon's library, its dependencies and build script.
 tests/               Smoke test and GdUnit4 tests of the SDK.
+tools/               Checks run by hand with real accounts (hubs, account calls).
 docs/                Beyond the SDK API: making turn-based games, and the hubs' contract.
 hubs/                The Rust hubs those classes call (ratings, rooms), with their deploy guide.
 demos/               Example games built on the SDK (moving to their own repository later).
@@ -38,5 +39,10 @@ godot --headless --path . res://tests/smoke_test.tscn
 
 `addons/gdUnit4/` is [GdUnit4](https://github.com/godot-gdunit-labs/gdUnit4) 6.2.3, the test
 framework of `tests/`; games do not copy it.
+
+`tests/` runs offline. What needs a real account runs by hand from `tools/`: open the scene,
+run it (F6), type the account and press Run. `tools/account_check.tscn` signs in, reads the
+profile and linked sign-ins, and changes the gamertag; `tools/hubs_online_check.tscn` plays the
+hubs with two accounts (see [hubs/README.md](hubs/README.md)).
 
 Details in [native/README.md](native/README.md). Run the demos by opening this folder in Godot.

@@ -3,6 +3,7 @@
 #include "crowdy_game_session.h"
 #include "crowdy_hub_topic.h"
 #include "crowdy_kit_session.h"
+#include "crowdy_leaderboard.h"
 #include "crowdy_match_queue.h"
 #include "crowdy_ratings.h"
 #include "crowdy_room.h"
@@ -10,6 +11,7 @@
 #include "hub_endpoint.h"
 
 #include <crowdy/client.hpp>
+#include <crowdy/kit/genres.hpp>
 #include <crowdy/kit/modules.hpp>
 #include <crowdy/kit/runtime.hpp>
 
@@ -31,9 +33,10 @@ namespace crowdy_godot {
 // same app token and refreshes it with the session. Every kit object shares one hub connection
 // (a KitRuntime), opened on the first call; it is not the realtime connection.
 //
-// queue(), ranked_queue(), session(), ratings(), rooms(), room() and topic() hand out one object
-// per name, kept across stop() and start(); call_hub() reaches any hub by name. Call poll() once
-// per frame on the main thread; every signal and request completion is delivered from it.
+// queue(), ranked_queue(), session(), ratings(), leaderboard(), rooms(), room() and topic() hand
+// out one object per name, kept across stop() and start(); call_hub() reaches any hub by name.
+// Call poll() once per frame on the main thread; every signal and request completion is
+// delivered from it.
 class CrowdyKit : public godot::RefCounted {
 	GDCLASS(CrowdyKit, godot::RefCounted)
 
@@ -49,6 +52,7 @@ public:
 	godot::Ref<CrowdyMatchQueue> ranked_queue(const godot::String &p_pool);
 	godot::Ref<CrowdyKitSession> session(const godot::String &p_key);
 	godot::Ref<CrowdyRatings> ratings(const godot::String &p_pool);
+	godot::Ref<CrowdyLeaderboard> leaderboard(const godot::String &p_name);
 	godot::Ref<CrowdyRoomDirectory> rooms(const godot::String &p_directory);
 	godot::Ref<CrowdyRoom> room(const godot::String &p_key);
 	godot::Ref<CrowdyHubTopic> topic(const godot::String &p_node_type, const godot::String &p_key, const godot::String &p_topic);
@@ -68,12 +72,14 @@ private:
 	// The app's `ranked` hub speaks the matchmaker's protocol, so the same kit module drives it.
 	std::unique_ptr<crowdy::kit::MatchmakingKit> ranked_matchmaking;
 	std::unique_ptr<crowdy::kit::SessionsKit> sessions_kit;
+	std::unique_ptr<crowdy::kit::LeaderboardsKit> leaderboards_kit;
 	int64_t player_id = 0;
 
 	std::map<std::string, godot::Ref<CrowdyMatchQueue>> queues;
 	std::map<std::string, godot::Ref<CrowdyMatchQueue>> ranked_queues;
 	std::map<std::string, godot::Ref<CrowdyKitSession>> sessions;
 	std::map<std::string, godot::Ref<CrowdyRatings>> pools;
+	std::map<std::string, godot::Ref<CrowdyLeaderboard>> boards;
 	std::map<std::string, godot::Ref<CrowdyRoomDirectory>> directories;
 	std::map<std::string, godot::Ref<CrowdyRoom>> room_objects;
 	std::map<std::tuple<std::string, std::string, std::string>, godot::Ref<CrowdyHubTopic>> topics;

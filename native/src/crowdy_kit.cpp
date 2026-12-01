@@ -21,6 +21,8 @@ const char *const MATCHMAKER_NODE = "matchmaker";
 const char *const SESSION_NODE = "session";
 // The app's ranked matchmaker (hubs/ranked), keyed by rating pool.
 const char *const RANKED_NODE = "ranked";
+// The leaderboard starter, keyed by board name.
+const char *const LEADERBOARD_NODE = "leaderboard";
 
 // The values of a map of kit objects, copied first: a script reacting to a signal may ask for
 // another object, which changes the map.
@@ -62,6 +64,7 @@ Error CrowdyKit::start(const Ref<CrowdyGameSession> &p_session) {
 	matchmaking = std::make_unique<crowdy::kit::MatchmakingKit>(runtime, MATCHMAKER_NODE);
 	ranked_matchmaking = std::make_unique<crowdy::kit::MatchmakingKit>(runtime, RANKED_NODE);
 	sessions_kit = std::make_unique<crowdy::kit::SessionsKit>(runtime, SESSION_NODE);
+	leaderboards_kit = std::make_unique<crowdy::kit::LeaderboardsKit>(runtime, LEADERBOARD_NODE);
 	player_id = crowdy::graphql::parseBigInt(game.token.userId).value_or(0);
 	if (player_id == 0) {
 		WARN_PRINT("The app token names no player: is_my_turn() and CrowdyRoom.get_role() stay empty.");
@@ -78,6 +81,9 @@ Error CrowdyKit::start(const Ref<CrowdyGameSession> &p_session) {
 	}
 	for (auto &[name, pool] : pools) {
 		pool->attach(runtime);
+	}
+	for (auto &[name, board] : boards) {
+		board->attach(leaderboards_kit->board(name));
 	}
 	for (auto &[name, directory] : directories) {
 		directory->attach(runtime);
@@ -104,6 +110,9 @@ void CrowdyKit::stop() {
 	for (auto &[name, pool] : pools) {
 		pool->detach();
 	}
+	for (auto &[name, board] : boards) {
+		board->detach();
+	}
 	for (auto &[name, directory] : directories) {
 		directory->detach();
 	}
@@ -119,6 +128,7 @@ void CrowdyKit::stop() {
 	if (runtime) {
 		runtime->close();
 	}
+	leaderboards_kit.reset();
 	sessions_kit.reset();
 	ranked_matchmaking.reset();
 	matchmaking.reset();
@@ -147,6 +157,9 @@ void CrowdyKit::poll() {
 	}
 	for (const Ref<CrowdyRatings> &pool : values_of(pools)) {
 		pool->flush();
+	}
+	for (const Ref<CrowdyLeaderboard> &board : values_of(boards)) {
+		board->flush();
 	}
 	for (const Ref<CrowdyRoomDirectory> &directory : values_of(directories)) {
 		directory->flush();
@@ -213,6 +226,20 @@ Ref<CrowdyRatings> CrowdyKit::ratings(const String &p_pool) {
 		}
 	}
 	return pool;
+}
+
+Ref<CrowdyLeaderboard> CrowdyKit::leaderboard(const String &p_name) {
+	ERR_FAIL_COND_V_MSG(p_name.is_empty(), Ref<CrowdyLeaderboard>(), "A leaderboard has a name, such as \"weekly\".");
+	const std::string name = to_std(p_name);
+	Ref<CrowdyLeaderboard> &board = boards[name];
+	if (board.is_null()) {
+		board.instantiate();
+		board->setup(p_name);
+		if (leaderboards_kit) {
+			board->attach(leaderboards_kit->board(name));
+		}
+	}
+	return board;
 }
 
 Ref<CrowdyRoomDirectory> CrowdyKit::rooms(const String &p_directory) {
@@ -284,6 +311,7 @@ void CrowdyKit::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("ranked_queue", "pool"), &CrowdyKit::ranked_queue);
 	ClassDB::bind_method(D_METHOD("session", "key"), &CrowdyKit::session);
 	ClassDB::bind_method(D_METHOD("ratings", "pool"), &CrowdyKit::ratings);
+	ClassDB::bind_method(D_METHOD("leaderboard", "name"), &CrowdyKit::leaderboard);
 	ClassDB::bind_method(D_METHOD("rooms", "directory"), &CrowdyKit::rooms, DEFVAL("main"));
 	ClassDB::bind_method(D_METHOD("room", "key"), &CrowdyKit::room);
 	ClassDB::bind_method(D_METHOD("topic", "node_type", "key", "topic"), &CrowdyKit::topic);

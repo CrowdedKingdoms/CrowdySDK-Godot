@@ -65,12 +65,14 @@ add_library(crowdy_sdk SHARED
     src/crowdy_identity.cpp
     src/crowdy_kit.cpp
     src/crowdy_kit_session.cpp
+    src/crowdy_leaderboard.cpp
     src/crowdy_match_queue.cpp
     src/crowdy_ratings.cpp
     src/crowdy_request.cpp
     src/crowdy_result.cpp
     src/crowdy_room.cpp
     src/crowdy_room_directory.cpp
+    src/crowdy_safety.cpp
     src/register_types.cpp
     src/voice_chat.cpp
 )

@@ -1,9 +1,9 @@
 extends Node
 ## Entry point of the Crowdy SDK, registered as the [code]Crowdy[/code] autoload.
 ##
-## Owns the player's [CrowdyIdentity], one [CrowdyGameSession] and the [CrowdyKit] beside it,
-## configured from the [code]crowdy/*[/code] project settings, and polls them every frame so
-## their signals and request results arrive on the main thread.
+## Owns the player's [CrowdyIdentity], one [CrowdyGameSession] and the [CrowdyKit] and
+## [CrowdySafety] beside it, configured from the [code]crowdy/*[/code] project settings, and
+## polls them every frame so their signals and request results arrive on the main thread.
 ## [codeblock]
 ## var result: CrowdyResult = await Crowdy.identity.sign_in(email, password).completed
 ## if result.ok:
@@ -45,8 +45,9 @@ func _process(_delta: float) -> void:
 
 
 ## Mints an app token for [param app_id] (the [code]crowdy/app_id[/code] project setting when
-## empty), starts [member session] with it, then [member kit]. Await it: it returns the
-## [CrowdyResult] of the step that failed, or a successful one once the session is connected.
+## empty), starts [member session] with it, then [member kit] and [member safety]. Await it: it
+## returns the [CrowdyResult] of the step that failed, or a successful one once the session is
+## connected.
 func start_session(config: CrowdySessionConfig = null, app_id := "") -> CrowdyResult:
 	if app_id.is_empty():
 		app_id = ProjectSettings.get_setting(SETTING_APP_ID, "")

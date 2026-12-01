@@ -6,12 +6,14 @@
 #include "crowdy_identity.h"
 #include "crowdy_kit.h"
 #include "crowdy_kit_session.h"
+#include "crowdy_leaderboard.h"
 #include "crowdy_match_queue.h"
 #include "crowdy_ratings.h"
 #include "crowdy_request.h"
 #include "crowdy_result.h"
 #include "crowdy_room.h"
 #include "crowdy_room_directory.h"
+#include "crowdy_safety.h"
 
 #include <gdextension_interface.h>
 #include <godot_cpp/core/class_db.hpp>
@@ -34,10 +36,12 @@ void initialize_crowdy_sdk(ModuleInitializationLevel p_level) {
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyIdentity);
 	GDREGISTER_CLASS(crowdy_godot::CrowdyGameSession);
 	GDREGISTER_CLASS(crowdy_godot::CrowdyKit);
-	// Handed out by CrowdyKit (queue(), session(), ratings(), rooms(), room(), topic()), one per name.
+	GDREGISTER_CLASS(crowdy_godot::CrowdySafety);
+	// Handed out by CrowdyKit (queue(), session(), ratings(), leaderboard(), rooms(), room(), topic()), one per name.
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyMatchQueue);
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyKitSession);
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyRatings);
+	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyLeaderboard);
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyRoomDirectory);
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyRoom);
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyHubTopic);
