@@ -21,3 +21,5 @@ bin/
 
 # Rust build tree of the hubs (hubs/README.md)
 hubs/target/
+# Deploy scripts made by hubs/deploy/make-deploy.ps1: they hold the hubs' secret seeds.
+hubs/deploy/out/
