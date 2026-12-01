@@ -361,6 +361,27 @@ mod tests {
     }
 
     #[test]
+    fn a_queue_named_for_a_player_count_matches_that_many() {
+        let mut hub = queue("ludo:casual-3p");
+        call(&mut hub, 1, "join", Value::Null);
+        call(&mut hub, 2, "join", Value::Null);
+        hub.advance(TICK_MS).unwrap();
+        assert!(
+            matches!(
+                call(&mut hub, 1, "status", Value::Null),
+                Place::Queued { .. }
+            ),
+            "two are not enough"
+        );
+        call(&mut hub, 3, "join", Value::Null);
+        hub.advance(TICK_MS).unwrap();
+        let Place::Proposed { players, .. } = call(&mut hub, 1, "status", Value::Null) else {
+            panic!("not proposed");
+        };
+        assert_eq!(players, vec![1, 2, 3]);
+    }
+
+    #[test]
     fn the_topic_counts_without_naming_anyone_and_the_timer_stops_when_empty() {
         let mut hub = queue("chess:ranked");
         call(&mut hub, 1, "join", Value::Null);

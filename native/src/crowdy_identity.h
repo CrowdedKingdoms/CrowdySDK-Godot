@@ -6,6 +6,7 @@
 
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/variant/packed_int64_array.hpp>
 #include <godot_cpp/variant/string.hpp>
 
 #include <memory>
@@ -34,6 +35,7 @@ public:
 	godot::Ref<CrowdyRequest> register_user(const godot::String &p_email, const godot::String &p_password, const godot::String &p_gamertag);
 	godot::Ref<CrowdyRequest> sign_out();
 	godot::Ref<CrowdyRequest> fetch_profile();
+	godot::Ref<CrowdyRequest> fetch_player_profiles(const godot::PackedInt64Array &p_players);
 
 	godot::Ref<CrowdyRequest> resend_confirmation_email(const godot::String &p_email);
 	godot::Ref<CrowdyRequest> request_password_reset(const godot::String &p_email);

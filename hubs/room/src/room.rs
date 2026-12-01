@@ -100,13 +100,17 @@ pub enum Next {
     Many(Vec<u64>),
 }
 
-/// One move, as everyone sees it.
+/// One entry of the move log, as everyone sees it: a player's move, or a player leaving the
+/// game (`resigned`, with no move), in the order they happened.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Move {
     pub player: u64,
-    #[serde(rename = "move")]
+    #[serde(rename = "move", default, skip_serializing_if = "Value::is_null")]
     pub action: Value,
     pub at: u64,
+    /// The player resigned, left or ran out of time here.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub resigned: bool,
     /// The public dice the move rolled, one list per `roll` op.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rolls: Vec<Vec<u32>>,
@@ -506,7 +510,7 @@ impl Room {
     }
 
     /// A player leaves their seat (resigning a game in play) or a spectator stops watching.
-    pub fn leave(&mut self, player: u64) -> Result<()> {
+    pub fn leave(&mut self, player: u64, now: u64) -> Result<()> {
         if self.spectators.contains(&player) {
             self.spectators.retain(|s| *s != player);
             return Ok(());
@@ -522,7 +526,7 @@ impl Room {
             Phase::Playing => {
                 self.gone.insert(player);
                 if self.seated(player) {
-                    self.resign(player)?;
+                    self.resign(player, now)?;
                 }
             }
             Phase::Finished | Phase::Closed => {
@@ -720,6 +724,7 @@ impl Room {
             player,
             action: act.action,
             at: now,
+            resigned: false,
             rolls: effects.rolls,
             revealed: effects.revealed,
         });
@@ -818,7 +823,9 @@ impl Room {
         }
     }
 
-    pub fn resign(&mut self, player: u64) -> Result<()> {
+    /// A player gives the game up. The move log records where, so every client removes the
+    /// seat at the same point of the game; this entry is never refused for the move limit.
+    pub fn resign(&mut self, player: u64, now: u64) -> Result<()> {
         self.require_phase(Phase::Playing)?;
         if !self.seated(player) {
             return Err(kit::error(
@@ -827,6 +834,14 @@ impl Room {
             ));
         }
         self.resigned.push(player);
+        self.moves.push(Move {
+            player,
+            action: Value::Null,
+            at: now,
+            resigned: true,
+            rolls: Vec::new(),
+            revealed: Vec::new(),
+        });
         self.reports.remove(&player);
         if self.waiting.contains(&player) {
             self.waiting.retain(|p| *p != player);
@@ -839,10 +854,10 @@ impl Room {
     }
 
     /// The turn time ran out: everyone still waiting to move resigns, until the game ends.
-    pub fn time_out(&mut self) -> Result<()> {
+    pub fn time_out(&mut self, now: u64) -> Result<()> {
         for player in self.waiting.clone() {
             if self.phase == Phase::Playing {
-                self.resign(player)?;
+                self.resign(player, now)?;
             }
         }
         Ok(())
@@ -1161,7 +1176,7 @@ mod tests {
             json!({"deck": 2, "hand:1": 1, "hand:2": 0})
         );
         assert!(view["state"].get("final").is_none());
-        room.resign(2).unwrap();
+        room.resign(2, 0).unwrap();
         let view = ckx_sdk::serde_json::to_value(room.view(9)).unwrap();
         assert_eq!(
             view["state"]["final"]["private"]["2"],
@@ -1195,17 +1210,17 @@ mod tests {
     #[test]
     fn resigning_and_leaving_end_a_duel_at_once() {
         let mut room = playing(2);
-        room.leave(1).unwrap();
+        room.leave(1, 0).unwrap();
         assert_eq!(room.result, Some(GameResult::Winner { winner: 2 }));
         assert_eq!(room.host, Some(2));
-        room.leave(2).unwrap();
+        room.leave(2, 0).unwrap();
         assert!(room.is_empty());
     }
 
     #[test]
     fn in_a_bigger_game_the_others_play_on_and_the_last_one_wins() {
         let mut room = playing(3);
-        room.time_out().unwrap();
+        room.time_out(0).unwrap();
         assert_eq!(
             (room.phase, room.turn()),
             (Phase::Playing, Some(2)),
@@ -1213,13 +1228,53 @@ mod tests {
         );
         play(&mut room, 2).unwrap();
         assert_eq!(room.turn(), Some(3), "the resigned seat is skipped");
-        room.resign(3).unwrap();
+        room.resign(3, 0).unwrap();
         assert_eq!(
             room.result,
             Some(GameResult::Ranking {
                 ranking: vec![2, 3, 1]
             })
         );
+    }
+
+    #[test]
+    fn the_move_log_says_where_each_player_left() {
+        let mut room = playing(4);
+        play(&mut room, 1).unwrap();
+        room.resign(3, 10).unwrap();
+        play(&mut room, 2).unwrap();
+        room.leave(4, 20).unwrap();
+        let log: Vec<(u64, bool)> = room.moves.iter().map(|m| (m.player, m.resigned)).collect();
+        assert_eq!(log, vec![(1, false), (3, true), (2, false), (4, true)]);
+        assert_eq!(room.turn(), Some(1), "3 and 4 are skipped");
+
+        let entry = serde_json::to_value(&room.moves[1]).unwrap();
+        assert_eq!(entry, json!({"player": 3, "at": 10, "resigned": true}));
+        let played = serde_json::to_value(&room.moves[0]).unwrap();
+        assert_eq!(played, json!({"player": 1, "move": "m", "at": 0}));
+    }
+
+    #[test]
+    fn a_player_resigns_even_at_the_move_limit() {
+        let mut room = playing(3);
+        room.moves = vec![room_move(); MOVES_MAX];
+        assert_eq!(
+            code_of(play(&mut room, 1).map(|_| ())),
+            Some(codes::LIMIT.to_string())
+        );
+        room.resign(1, 0).unwrap();
+        assert_eq!(room.moves.len(), MOVES_MAX + 1);
+    }
+
+    fn room_move() -> Move {
+        Move {
+            player: 1,
+            action: json!("m"),
+            at: 0,
+            resigned: false,
+            rolls: Vec::new(),
+            revealed: Vec::new(),
+        }
     }
 
     fn act_with_next(room: &mut Room, player: u64, next: Option<Next>) -> Result<()> {
@@ -1262,7 +1317,7 @@ mod tests {
     fn when_time_runs_out_everyone_still_waiting_resigns() {
         let mut room = playing(3);
         act_with_next(&mut room, 1, Some(Next::Many(vec![2, 3]))).unwrap();
-        room.time_out().unwrap();
+        room.time_out(0).unwrap();
         assert_eq!(
             room.result,
             Some(GameResult::Ranking {

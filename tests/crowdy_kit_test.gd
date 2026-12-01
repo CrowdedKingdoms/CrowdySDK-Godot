@@ -176,6 +176,8 @@ func test_stopped_directory_refuses_calls() -> void:
 		directory.list.bind({"game": "chess"}),
 		directory.find.bind("abc123"),
 		directory.decline.bind("r1"),
+		directory.find_player.bind("Ada"),
+		directory.find_player.bind("Ada", "0001"),
 		directory.watch,
 		directory.watch_invites,
 	]:
@@ -191,6 +193,7 @@ func test_directory_checks_arguments_first() -> void:
 		directory.create.bind({"game": "chess", "position": Vector2.ZERO}),
 		directory.find.bind("  "),
 		directory.decline.bind(""),
+		directory.find_player.bind(" "),
 	]:
 		assert_str(_complete(call.call()).error_code).is_equal("INVALID_ARGUMENT")
 

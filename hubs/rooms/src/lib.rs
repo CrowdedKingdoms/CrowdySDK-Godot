@@ -6,13 +6,15 @@
 //!
 //! Calls, as `docs/hubs.md` specifies them:
 //! - players: `create { game, .. }`, `list { game?, phase?, open?, limit?, after? }`,
-//!   `find { code }`, `invites`, `decline { room }`, and the kit's `snapshot { topic: "rooms" }`;
+//!   `find { code }`, `invites`, `decline { room }`, `register`, `find_player { gamertag,
+//!   disambiguation? }`, and the kit's `snapshot { topic: "rooms" }`;
 //! - other hubs: `create_ranked { game, pool, players }` (a `ranked` queue), and from the rooms
 //!   themselves `update` (the room's summary), `close { key }`, `invite` and `uninvite`.
 //!
 //! The directory calls `room.open` and waits for it; rooms only ever *send* to the directory
 //! (no reply awaited), so the two never wait on each other.
 
+mod names;
 mod secure_rng;
 
 use std::collections::BTreeMap;
@@ -21,6 +23,7 @@ use ckx_sdk::kit::{self, Publisher, Receipts, codes};
 use ckx_sdk::prelude::*;
 use ckx_sdk::serde_json::{Map, Value};
 
+use names::{Found as FoundPlayer, Handle, Names};
 use secure_rng::SecureRng;
 
 /// The topic that carries the public listing, and the `changed` messages about invites.
@@ -37,6 +40,8 @@ const CODE_LEN: usize = 6;
 /// The most invites one player can hold; the oldest goes first.
 const INVITES_MAX: usize = 50;
 const GAME_MAX_LEN: usize = 64;
+/// The platform's longest gamertag.
+const GAMERTAG_MAX_LEN: usize = 64;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -288,10 +293,24 @@ struct Declined {
     player: u64,
 }
 
+#[derive(Deserialize)]
+struct FindPlayerArgs {
+    gamertag: String,
+    disambiguation: Option<String>,
+}
+
+#[derive(Serialize)]
+struct PlayersFound {
+    players: Vec<FoundPlayer>,
+}
+
 /// The hub: the directory, its random source, and what the kit protocol keeps beside them.
 #[derive(Serialize, Deserialize, Default, Debug)]
 pub struct RoomsHub {
     pub dir: Directory,
+    /// Added after the first deploy: a snapshot from before it has no names yet.
+    #[serde(default)]
+    pub names: Names,
     rng: SecureRng,
     kit: Publisher,
     receipts: Receipts,
@@ -308,7 +327,53 @@ fn hub_only(call: &Call<'_>) -> Result<()> {
     }
 }
 
+/// `player`'s handle as the platform has it now.
+fn platform_handle(ctx: &Ctx, player: u64) -> Result<Handle> {
+    let found = ctx.players().get(player).map_err(|e| {
+        kit::error(
+            codes::UNAVAILABLE,
+            format!("the platform did not give the gamertag: {e}"),
+        )
+    })?;
+    Ok(Handle {
+        gamertag: found.gamertag,
+        disambiguation: found.disambiguation,
+    })
+}
+
 impl RoomsHub {
+    /// The registered players called `gamertag` (and `disambiguation`, when given). Each is
+    /// checked with the platform, so a player who has changed gamertag since registering is
+    /// left out; one the platform cannot answer for now is kept as registered.
+    fn find_player(&self, ctx: &Ctx, args: &FindPlayerArgs) -> Result<Vec<FoundPlayer>> {
+        let gamertag = args.gamertag.trim();
+        if gamertag.is_empty() || gamertag.chars().count() > GAMERTAG_MAX_LEN {
+            return Err(kit::error(
+                codes::BAD_REQUEST,
+                format!("a gamertag is 1 to {GAMERTAG_MAX_LEN} characters"),
+            ));
+        }
+        let wanted = args.disambiguation.as_deref();
+        let mut found = Vec::new();
+        for candidate in self.names.find(gamertag, wanted) {
+            match platform_handle(ctx, candidate.player) {
+                Ok(now) => {
+                    let same = now.gamertag.to_lowercase() == gamertag.to_lowercase()
+                        && wanted.is_none_or(|d| now.disambiguation.as_deref() == Some(d));
+                    if same {
+                        found.push(FoundPlayer {
+                            player: candidate.player,
+                            gamertag: now.gamertag,
+                            disambiguation: now.disambiguation,
+                        });
+                    }
+                }
+                Err(_) => found.push(candidate),
+            }
+        }
+        Ok(found)
+    }
+
     /// A key of 128 random bits: nobody finds a private room by guessing.
     fn new_key(&mut self) -> String {
         format!("{:016x}{:016x}", self.rng.next_u64(), self.rng.next_u64())
@@ -361,6 +426,16 @@ impl RoomsHub {
     fn act(&mut self, ctx: &Ctx, call: &Call<'_>) -> Result<Vec<u8>> {
         let now = ctx.now_ms();
         let out = match call.method {
+            "register" => {
+                let player = call.player()?;
+                let handle = platform_handle(ctx, player)?;
+                self.names.register(player, handle.clone());
+                encode(&FoundPlayer {
+                    player,
+                    gamertag: handle.gamertag,
+                    disambiguation: handle.disambiguation,
+                })
+            }
             "create" => {
                 let host = call.player()?;
                 let mut options: Map<String, Value> = kit::args(call)?;
@@ -472,6 +547,24 @@ impl Hub for RoomsHub {
         encode(self)
     }
 
+    /// Forgets the player's gamertag and their invites.
+    fn on_player_erased(&mut self, ctx: &Ctx, player: u64) -> Result<()> {
+        self.names.forget(player);
+        self.dir.invites.remove(&player);
+        ctx.persist_now();
+        Ok(())
+    }
+
+    fn on_player_export(&mut self, _ctx: &Ctx, player: u64) -> Result<Value> {
+        let handle = self.names.handle(player);
+        let invites = self.dir.invites.get(&player);
+        if handle.is_none() && invites.is_none() {
+            return Ok(Value::Null);
+        }
+        let export = ckx_sdk::serde_json::json!({ "gamertag": handle, "invites": invites });
+        Ok(export)
+    }
+
     fn handle(&mut self, ctx: &Ctx, call: Call<'_>) -> Result<Vec<u8>> {
         match call.method {
             "list" => encode(&self.dir.list(&kit::args_or_default(&call)?)?),
@@ -492,6 +585,13 @@ impl Hub for RoomsHub {
                 })
             }
             "invites" => encode(self.dir.invites.get(&call.player()?).unwrap_or(&Vec::new())),
+            "find_player" => {
+                call.player()?;
+                let args: FindPlayerArgs = kit::args(&call)?;
+                encode(&PlayersFound {
+                    players: self.find_player(ctx, &args)?,
+                })
+            }
             kit::SNAPSHOT_METHOD => self.kit.snapshot_reply(ctx, TOPIC, &self.dir.listing()),
             _ => Receipts::run(
                 self,
@@ -510,6 +610,7 @@ ckx_sdk::export_hub!(RoomsHub);
 mod tests {
     use super::*;
     use ckx_sdk::kit::{Message, error_code};
+    use ckx_sdk::serde_json::json;
     use ckx_sdk::testing::TestHub;
 
     fn summary(
@@ -701,6 +802,66 @@ mod tests {
             )
             .unwrap_err();
         assert_eq!(error_code(&e.message).map(|c| c.0), Some(codes::FORBIDDEN));
+    }
+
+    /// A directory whose platform knows each player's gamertag from `tags`, by id.
+    fn named(tags: &'static [(u64, &'static str)]) -> TestHub<RoomsHub> {
+        let hub = TestHub::<RoomsHub>::spawn("rooms", "main").unwrap();
+        set_tags(&hub, tags);
+        hub
+    }
+
+    fn set_tags(hub: &TestHub<RoomsHub>, tags: &'static [(u64, &'static str)]) {
+        hub.answer_node("players.get", move |req| {
+            let id: u64 = req["player"].as_str().unwrap().parse().unwrap(); // ids go as strings
+            let (_, tag) = tags.iter().find(|(p, _)| *p == id).unwrap();
+            Ok(json!({"player": id, "gamertag": tag, "disambiguation": null}))
+        });
+    }
+
+    fn find(hub: &mut TestHub<RoomsHub>, gamertag: &str) -> Vec<u64> {
+        let found: Value = hub
+            .call_typed(
+                Caller::Player(9),
+                "find_player",
+                &json!({"gamertag": gamertag}),
+            )
+            .unwrap();
+        found["players"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["player"].as_u64().unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn players_are_found_by_the_gamertag_the_platform_gives() {
+        let mut hub = named(&[(1, "Ada"), (2, "Bob")]);
+        let me: Value = hub
+            .call_typed(Caller::Player(1), "register", &json!({"gamertag": "Bob"}))
+            .unwrap();
+        assert_eq!(
+            me,
+            json!({"player": 1, "gamertag": "Ada", "disambiguation": null}),
+            "the gamertag comes from the platform, never the caller"
+        );
+        assert_eq!(find(&mut hub, "ada"), vec![1]);
+        assert!(find(&mut hub, "bob").is_empty(), "2 never registered");
+
+        set_tags(&hub, &[(1, "Grace")]);
+        assert!(
+            find(&mut hub, "ada").is_empty(),
+            "renamed since: the platform's answer wins"
+        );
+    }
+
+    #[test]
+    fn an_erased_player_leaves_the_index() {
+        let mut hub = named(&[(1, "Ada")]);
+        hub.call(Caller::Player(1), "register", b"null").unwrap();
+        hub.erase(1).unwrap();
+        assert!(find(&mut hub, "ada").is_empty());
     }
 
     #[derive(Deserialize, Debug, PartialEq)]

@@ -83,6 +83,10 @@ ratings, expires_in_ms}`, or `{state: "matched", session}` (kept 10 minutes).
   `window` (100: how far apart ratings may be when a player starts waiting), `widen_per_s`
   (10), `window_max` (1000), and the `directory` that makes the rooms (`main`). There is no
   `configure` call.
+- **Player count from the name.** A queue whose name ends in `-<n>p`, `n` from 2 to 64
+  (`ludo:casual-4p`), matches `n` players, with its game's other settings; an entry for the
+  whole queue still wins. The queue is also the rating pool, so each player count keeps its own
+  ratings, and the room it makes has exactly `n` seats.
 - **Matching**, once a second: the oldest ticket first, with the tickets closest to its
   rating, while every ticket in the match accepts the spread between the lowest and highest
   rating in it (its window: `window + widen_per_s × seconds waited`, at most `window_max`).
@@ -106,6 +110,8 @@ Creates rooms and holds the public listing and each player's invites.
 | `find` | player | `{code}` | `{key, game, visibility}`; `not_found` |
 | `invites` | player | none | the caller's invites `[{room, game, name, from, role, at}]` (at most 50) |
 | `decline` | player | `{room}` | true |
+| `register` | player | none | `{player, gamertag, disambiguation}`: the caller, as the platform names them; `unavailable` if the platform did not answer |
+| `find_player` | player | `{gamertag, disambiguation?}` | `{players: [{player, gamertag, disambiguation}]}` (at most 10); `bad_request` (not 1 to 64 characters) |
 | `create_ranked` | instance (`ranked`) | `{game, pool, players: [id]}` | `{key}` |
 | `update` | instance (`room`) | the room's summary | true |
 | `close` | instance (`room`) | `{key}` | true |
@@ -125,6 +131,14 @@ Creates rooms and holds the public listing and each player's invites.
   carries `changed` messages with `what: "invites"` for players whose invites changed.
 - Invites expire with their room (`close`). `decline` removes one and tells the room
   (`room.declined`).
+- **Finding players by gamertag.** The platform names a player id (`playerProfiles`, which the
+  SDK reads directly) but has no search the other way for players, so the directory keeps an
+  index. `register` adds the caller under the gamertag the platform gives (`players.get`, scope
+  `players.read`), never one the caller sends. `find_player` matches whole gamertags in any
+  case (and the disambiguation when given), then checks each match with the platform, leaving
+  out players who changed gamertag since. Only players who registered can be found: the SDK
+  registers when the game watches its invites. An erased account leaves the index and its
+  invites go.
 
 ## `room` (key: from `rooms.create`)
 
@@ -150,8 +164,8 @@ One game, from lobby to result.
 
 The room: `{key, game, name, visibility, code, host, phase, players, spectators, invited:
 [{player, role}], ready, turn, waiting, min_players, max_players, allow_spectators, config,
-moves: [{player, move, at, rolls?, revealed?}], state, result, ranked, resigned}`. `code` is
-only in members' answers. `phase` is `lobby`, `playing`, `finished`, or `closed`. `waiting` is
+moves: [{player, move, at, rolls?, revealed?} or {player, at, resigned: true}], state, result,
+ranked, resigned}`. `code` is only in members' answers. `phase` is `lobby`, `playing`, `finished`, or `closed`. `waiting` is
 who may move now, and `turn` the first of them.
 
 - Who may read and join: anyone for a public room; for a private one, members, invited players,
@@ -170,6 +184,10 @@ who may move now, and `turn` the first of them.
   with `result: {disputed: true}` and is not rated. In a game of more than two, the others play
   on after a resignation; the last one left wins, and the result is a `ranking` with those who
   resigned after them, the latest first.
+- **Leaving in the move log.** A player who resigns, leaves or runs out of time gets an entry
+  `{player, at, resigned: true}` (no `move`) in `moves`, where it happened, so every client and
+  spectator replaying the log removes that seat at the same point of the game. `resigned` lists
+  the same players. These entries count toward the 5,000 but are never refused for it.
 - The hub reads a few keys of `config`; the rest is the game's own:
   `piles` and `counters` (below), `turn_ms` (the time to move, at least 1000, default none:
   when it runs out, everyone still waiting resigns; a round of simultaneous moves shares one
@@ -201,7 +219,7 @@ sealed bid or a hidden choice, revealed later.
 | `{op: "shuffle", pile}` | Puts a pile in a new random order. | `not_found` |
 | `{op: "put", pile, items}` | Adds new items to the top of a `writable` pile: the caller's own, or a public one. | `forbidden`, `limit` |
 | `{op: "reveal", pile, items?}` | Shows items of the caller's own pile (all of it without `items`) to everyone, in the move's `revealed: [{player, pile, items}]`. | `forbidden`, `not_found` |
-| `{op: "roll", dice, sides, to?}` | Throws 1 to 100 dice of 2 to 1,000 sides. The numbers go in the move's `rolls`, or into the pile `to` (into the caller's own hand: a hidden roll). | `bad_request` |
+| `{op: "roll", dice, sides, to?}` | Throws 1 to 100 dice of 2 to 1,000 sides. The numbers go in the move's `rolls`, or into the pile `to`: the caller's own (`hand`: a hidden roll), or any pile by its full name (`cup:17`: hidden dice rolled for another player, which the roller cannot read). | `bad_request`, `not_found`, `limit` |
 | `{op: "add", counter, amount}` | Adds `amount` (less than 0 takes away) to any counter. | `insufficient` (below its `min`) |
 | `{op: "transfer", from, to, amount}` | Moves `amount` (more than 0) from one counter to another. | `insufficient` |
 

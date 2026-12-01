@@ -17,7 +17,7 @@ namespace crowdy_godot {
 
 // The app's `rooms` hub, as CrowdyKit.rooms(directory) returns it: creates rooms, lists the
 // public ones (of every game, or one), finds a room by its invite code, and holds each player's
-// invites. Games are told apart by the `game` id each room carries, so one directory serves
+// invites, and finds players by gamertag. Games are told apart by the `game` id each room carries, so one directory serves
 // every game of an app. One object per directory, kept across CrowdyKit.stop() and start().
 // See docs/hubs.md for what the hub answers.
 class CrowdyRoomDirectory : public godot::RefCounted {
@@ -35,6 +35,7 @@ public:
 	godot::Ref<CrowdyRequest> list(const godot::Dictionary &p_filter);
 	godot::Ref<CrowdyRequest> find(const godot::String &p_code);
 	godot::Ref<CrowdyRequest> decline(const godot::String &p_room);
+	godot::Ref<CrowdyRequest> find_player(const godot::String &p_gamertag, const godot::String &p_disambiguation);
 
 	godot::Ref<CrowdyRequest> watch();
 	godot::Ref<CrowdyRequest> watch_invites();

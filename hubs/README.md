@@ -8,7 +8,7 @@ them. One deployment serves every game of the app: the hubs know no game's rules
 | Hub | Key | Does |
 |---|---|---|
 | `rating/` | the pool, `<game>:<queue>` | Elo ratings, changed only by the room's results. Settings per pool in `src/settings.rs`. |
-| `rooms/` | the directory, `main` | Creates rooms (secret key, join code), the public listing, invites. |
+| `rooms/` | the directory, `main` | Creates rooms (secret key, join code), the public listing, invites, finding players by gamertag. |
 | `room/` | made by `rooms` | One game: seats, turns, results; hidden piles and counters, dice and shuffles. |
 | `ranked/` | the pool, `<game>:<queue>` | Ranked matchmaking: matches by the `rating` hub's ratings, then has `rooms` make a reserved ranked room. Settings per queue in `src/settings.rs`. |
 
@@ -22,7 +22,7 @@ hubs/
 
 Each crate keeps its rules in plain structs with unit tests, apart from the `Hub` glue in
 `lib.rs` (`room/src/room.rs`, `room/src/hidden.rs`, `rating/src/elo.rs`,
-`ranked/src/queue.rs`), so they read and test without the platform.
+`ranked/src/queue.rs`, `rooms/src/names.rs`), so they read and test without the platform.
 
 ## Build and test
 
@@ -107,14 +107,14 @@ alone. Keep the two copies the same.
 
 ### Manifest entries
 
-`make-deploy.ps1` adds these types (parents and `calls` are what the platform enforces):
+`make-deploy.ps1` adds these types (parents, `calls` and `scopes` are what the platform enforces):
 
-| Type | Parent | Calls |
-|---|---|---|
-| `rating` | `world` | none |
-| `rooms` | `world` | `room` |
-| `room` | `rooms` | `rooms`, `rating` |
-| `ranked` | `world` | `rating`, `rooms` |
+| Type | Parent | Calls | Scopes |
+|---|---|---|---|
+| `rating` | `world` | none | none |
+| `rooms` | `world` | `room` | `players.read` (gamertags for `find_player`) |
+| `room` | `rooms` | `rooms`, `rating` | none |
+| `ranked` | `world` | `rating`, `rooms` | none |
 
 Only hubs whose `calls` list a type can reach its hub-only methods (`rating.record`,
 `rating.ratings`, `rooms.create_ranked`, `rooms.update`, `room.open`, ...); the hubs also

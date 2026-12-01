@@ -97,6 +97,19 @@ Ref<CrowdyRequest> CrowdyRoomDirectory::decline(const String &p_room) {
 	return hub.call("decline", args, true);
 }
 
+Ref<CrowdyRequest> CrowdyRoomDirectory::find_player(const String &p_gamertag, const String &p_disambiguation) {
+	const String gamertag = p_gamertag.strip_edges();
+	if (gamertag.is_empty()) {
+		return hub.get_calls().fail("INVALID_ARGUMENT", "find_player() takes a gamertag.");
+	}
+	Dictionary args;
+	args["gamertag"] = gamertag;
+	if (!p_disambiguation.strip_edges().is_empty()) {
+		args["disambiguation"] = p_disambiguation.strip_edges();
+	}
+	return hub.call("find_player", args);
+}
+
 Ref<CrowdyRequest> CrowdyRoomDirectory::watch() {
 	if (!listing) {
 		return hub.get_calls().fail("NOT_STARTED", "Start Crowdy.kit (Crowdy.start_session() does) before watching rooms.");
@@ -110,6 +123,9 @@ Ref<CrowdyRequest> CrowdyRoomDirectory::watch_invites() {
 	if (!invites) {
 		return hub.get_calls().fail("NOT_STARTED", "Start Crowdy.kit (Crowdy.start_session() does) before watching invites.");
 	}
+	// A player who can receive invites can be found by gamertag: the hub records the one the
+	// platform gives. Nothing waits on it; a failure only leaves the player unfindable.
+	hub.call("register", Dictionary(), true);
 	auto [request, done] = hub.get_calls().begin();
 	invites->start(std::move(done));
 	return request;
@@ -146,6 +162,7 @@ void CrowdyRoomDirectory::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("list", "filter"), &CrowdyRoomDirectory::list, DEFVAL(Dictionary()));
 	ClassDB::bind_method(D_METHOD("find", "code"), &CrowdyRoomDirectory::find);
 	ClassDB::bind_method(D_METHOD("decline", "room"), &CrowdyRoomDirectory::decline);
+	ClassDB::bind_method(D_METHOD("find_player", "gamertag", "disambiguation"), &CrowdyRoomDirectory::find_player, DEFVAL(String()));
 	ClassDB::bind_method(D_METHOD("watch"), &CrowdyRoomDirectory::watch);
 	ClassDB::bind_method(D_METHOD("watch_invites"), &CrowdyRoomDirectory::watch_invites);
 	ClassDB::bind_method(D_METHOD("unwatch"), &CrowdyRoomDirectory::unwatch);
