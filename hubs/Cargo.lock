@@ -93,6 +93,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "room"
+version = "0.1.0"
+dependencies = [
+ "ckx-sdk",
+ "serde",
+]
+
+[[package]]
 name = "rooms"
 version = "0.1.0"
 dependencies = [
