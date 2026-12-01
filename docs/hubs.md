@@ -134,7 +134,7 @@ One game, from lobby to result.
 |---|---|---|---|
 | `open` | instance (`rooms`) | the options, `host?`, `code`, `directory`, `reserved?` | the summary; `conflict` if already open |
 | `state` | player | `{code?}` | the room (below); `forbidden` to others when private; `not_found` before `open` |
-| `private` | player | none | the caller's own view: `{piles: {name: [item]}, counters: {name: n}, data}` (empty for spectators and others) |
+| `private` | player | none | the caller's own view: `{piles: {name: [item]}, counters: {name: n}, data}`, per-player ones by full name (`hand:17`, `gold:17`); empty for spectators and others |
 | `join` | player | `{code?}` | true; `forbidden`, `full`, `started`, `reserved`, `finished` |
 | `spectate` | player | `{code?}` | true; `forbidden`, `full` |
 | `leave` | player | none | true (in `playing`, a player leaving resigns); `not_member` |

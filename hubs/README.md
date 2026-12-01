@@ -81,6 +81,12 @@ shared app: it replaces the live version for every player.
    version, and logs `live: version N`.
 3. Check the app's **ck-exec** tab: seven node types, version N.
 
+4. Check the deploy online with two accounts that can play the app (confirmed email, documents
+   accepted): open `tools/hubs_online_check.tscn` in the editor, run it (F6), type both accounts
+   and press **Run the check**. It signs both in and plays through a private room (invite,
+   hidden piles and counters, dice, a result), the rating change, and a ranked-queue match, in
+   the pool `hubcheck:ranked` so no real ladder moves. It shows one `PASS`/`FAIL` line per check.
+
 To undo: the ck-exec tab's Versions list rolls back (`execActivateVersion`). Hubs keep their
 state across versions: a new version loads the old one's snapshots.
 
