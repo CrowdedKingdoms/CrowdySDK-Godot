@@ -212,7 +212,8 @@ the first call.
 | `start(session) -> Error` | Starts on a started `CrowdyGameSession`; `ERR_UNCONFIGURED` otherwise. Restarting stops the previous kit first. |
 | `stop()` | Fails open requests with `NOT_STARTED` and ends every watch. Objects handed out stay, and work again after the next `start()` (watch them again). |
 | `is_started() -> bool` | |
-| `queue(name) -> CrowdyMatchQueue` | The matchmaking queue `name` (`ranked`, `casual`, ...). One object per name, kept across restarts. |
+| `queue(name) -> CrowdyMatchQueue` | The `matchmaker` starter's queue `name` (`casual`, ...), which hands out game sessions. One object per name, kept across restarts. |
+| `ranked_queue(pool) -> CrowdyMatchQueue` | The app's `ranked` queue for rating pool `pool` (`chess:ranked`): matches by the `rating` hub's ratings and hands out ranked rooms (see Ratings and rooms). One object per pool. |
 | `session(key) -> CrowdyKitSession` | The game session `key`, usually the one `CrowdyMatchQueue.matched` gave. One object per key. |
 | `ratings(pool) -> CrowdyRatings` | The Elo ratings of `pool`, usually a queue's name (`chess:ranked`). One object per pool. |
 | `rooms(directory := "main") -> CrowdyRoomDirectory` | Creates, lists and finds rooms, and holds the player's invites. One object per directory. |
@@ -264,7 +265,7 @@ turn under a time limit, and the hub keeps the score and names the winner.
 Signal: `state_changed(state)`.
 
 ```gdscript
-var queue := Crowdy.kit.queue("ranked")
+var queue := Crowdy.kit.queue("casual")
 queue.matched.connect(func(key: String) -> void:
 	queue.unwatch()
 	var game := Crowdy.kit.session(key)
@@ -280,8 +281,8 @@ if joined.ok:
 
 ### Ratings and rooms
 
-`CrowdyRatings`, `CrowdyRoomDirectory` and `CrowdyRoom` call three hubs the app deploys: `rating`,
-`rooms` and `room`. They are not starter hubs: [docs/hubs.md](../../docs/hubs.md) is the contract
+`CrowdyRatings`, `CrowdyRoomDirectory`, `CrowdyRoom` and `ranked_queue()` call four hubs the app
+deploys: `rating`, `rooms`, `room` and `ranked`. They are not starter hubs: [docs/hubs.md](../../docs/hubs.md) is the contract
 they implement, what each call takes and answers; [hubs/](../../hubs/README.md) holds them and
 their deploy guide. Until they are deployed every call fails with `NOT_FOUND`.
 [docs/turn-based-games.md](../../docs/turn-based-games.md) shows how to build a game on them.
@@ -291,12 +292,13 @@ its `game` (`"chess"`, `"ludo"`), and rating pools and queues are named `<game>:
 (`chess:ranked`). The hubs keep who plays, whose turn it is and the moves; the game's own rules
 run in the game, which checks every move it receives (or in a hub written for that game).
 
-**Ranked matchmaking** (needs a ranked `matchmaker` hub, not written yet: see
-[docs/hubs.md](../../docs/hubs.md)). Join a `CrowdyMatchQueue` as before. The ranked matchmaker
-takes each player's rating from the `rating` hub and ignores the one sent with `join()`, the
-proposal's place carries each player's `ratings`, and `matched` gives a room key (open it with
-`room(key)`). Until then, a room created with `ranked` is rated the same way. Players never set ratings: the `room` hub reports the result, and the
-`rating` hub moves both sides' ratings (Elo).
+**Ranked matchmaking.** `Crowdy.kit.ranked_queue("chess:ranked")` is a `CrowdyMatchQueue` on
+the app's `ranked` hub, used as above, with three differences: it takes each player's rating
+from the `rating` hub and ignores the one sent with `join()`, a proposal's place carries each
+player's `ratings`, and `matched` gives the key of a ranked room reserved for the matched players
+(open it with `room(key)` and `join()`). A room created with `ranked` is rated the same way,
+but anyone can create one. Players never set ratings: the `room` hub reports the result, and
+the `rating` hub moves both sides' ratings (Elo).
 
 #### `CrowdyRatings`
 

@@ -1,12 +1,12 @@
-# Hub contract: ratings and rooms
+# Hub contract: ratings, ranked matchmaking and rooms
 
-What the `rating`, `rooms` and `room` hubs answer for the SDK's `CrowdyRatings`,
-`CrowdyRoomDirectory` and `CrowdyRoom` (see the [SDK README](../addons/crowdy_sdk/README.md)),
-and what the `matchmaker` must do differently for ranked play. They are ck-exec hubs written in
-Rust with `ckx_sdk::kit`, like the starters. Their source, tests and deploy guide are in
-[hubs/](../hubs/README.md); the ranked `matchmaker` is not written yet.
+What the `rating`, `ranked`, `rooms` and `room` hubs answer for the SDK's `CrowdyRatings`,
+`CrowdyKit.ranked_queue()`, `CrowdyRoomDirectory` and `CrowdyRoom` (see the
+[SDK README](../addons/crowdy_sdk/README.md)). They are ck-exec hubs written in Rust with
+`ckx_sdk::kit`, like the starters. Their source, tests and deploy guide are in
+[hubs/](../hubs/README.md).
 
-All three follow the kit protocol (CrowdyCPP `crowdy/kit/protocol.hpp`):
+All four follow the kit protocol (CrowdyCPP `crowdy/kit/protocol.hpp`):
 
 - Every call that changes state accepts an `action_id`, and a call sent again with the same one
   gets the first answer. The SDK sends one with every such call.
@@ -33,7 +33,7 @@ hub. Players can never set them.
 | `around` | player | `{radius}` (0 to 50) | entries ranked within `radius` of the caller (none while unranked) |
 | `history` | player | `{limit}` (1 to 100) | the caller's last games, newest first: `{room, at, before, after, result, opponents}` (the hub keeps 20) |
 | `record` | instance (`room`) | `{room, players: [id], result}` | the new entries; `forbidden` from a player |
-| `ratings` | instance (`matchmaker`) | `{players: [id]}` | `{<id>: rating}` |
+| `ratings` | instance (`ranked`) | `{players: [id]}` | `{<id>: rating}` |
 
 An entry is `{player, rating, games, wins, losses, draws, rank, provisional}`. A player with no
 games has the pool's starting rating and `rank` null. Equal ratings rank by games played, then
@@ -54,16 +54,46 @@ by player id.
 - `record` is answered once per `room` (the room's key works as its action id, for a day).
 - Topic `board`: snapshot `{top: [entries] (10), entries: count}`, published after each change.
 
-## `matchmaker` (ranked queues), not written yet
+## `ranked` (key: the pool, `<game>:<queue>`, such as `chess:ranked`)
 
-The starter's queue, with three changes when the queue's config names a `pool`:
+A matchmaking queue for rated games: one per rating pool, so it matches by that pool's ratings.
+It speaks the starter `matchmaker`'s protocol (CrowdyCPP's `MatchQueue`, the SDK's
+`CrowdyMatchQueue`), with three differences:
 
-1. `join` ignores the `rating` it is sent and asks `rating.ratings` for the player's (a party
-   uses its members' average). The matching window and its widening stay as the starter has
-   them.
+1. `join` ignores the `rating` it is sent: it asks `rating.ratings` of the same pool. A party
+   waits as one ticket, rated at its members' average.
 2. A `proposed` place carries `ratings: {<id>: rating}` for the proposed players.
-3. When everyone accepts, it asks `rooms.create_ranked` for a room reserved for those players
-   and answers `matched` with that room's key as `session`.
+3. When everyone accepts, it asks `rooms.create_ranked` for a room reserved for those players,
+   rated in the pool, and answers `matched` with that room's key as `session`.
+
+| Call | Caller | Args | Answer / refusals |
+|---|---|---|---|
+| `join` | player | none (alone), `{party: [id]}` (as a party's leader), or `{leader}` (confirming a party) | the caller's place; `conflict` (in a match, a forming party, or a queued party), `limit` (party size), `forbidden` (not in that party), `full`, `bad_request` (a key that is not `<game>:<queue>`), `unavailable` (the rating hub did not answer) |
+| `leave` | player | none | the place (`idle`). A queued or forming party leaves whole; leaving a proposal declines it. |
+| `accept` | player | none | the place: `proposed`, or `matched` once everyone has; `not_found` with no match to accept; `unavailable` if the room could not be made (everyone goes back to the queue) |
+| `decline` | player | none | the place (`idle`); `not_found`. The others go back to the queue, keeping their place in line. |
+| `status` | player | none | the place |
+
+A place is `{state: "idle"}`, `{state: "party", leader, members, confirmed, expires_in_ms}`,
+`{state: "queued", rating, waited_ms, window}`, `{state: "proposed", players, accepted,
+ratings, expires_in_ms}`, or `{state: "matched", session}` (kept 10 minutes).
+
+- **Settings per queue**, in code (`hubs/ranked/src/settings.rs`), looked up like the rating
+  hub's (the pool, then its game, then the defaults): `players` per match (default 2),
+  `window` (100: how far apart ratings may be when a player starts waiting), `widen_per_s`
+  (10), `window_max` (1000), and the `directory` that makes the rooms (`main`). There is no
+  `configure` call.
+- **Matching**, once a second: the oldest ticket first, with the tickets closest to its
+  rating, while every ticket in the match accepts the spread between the lowest and highest
+  rating in it (its window: `window + widen_per_s × seconds waited`, at most `window_max`).
+  Greedy: with parties of several sizes it can miss a combination that would fit.
+- A party has fewer players than a match (`limit` otherwise), so it always plays others. Its
+  members confirm within 60 seconds, else it dissolves. A proposal waits 15 seconds: then the
+  tickets whose members all accepted go back to the queue, keeping their place, and the rest
+  leave it.
+- Ratings are read when a player joins (joining again while waiting alone reads them again).
+- Topic `queue`: snapshot `{waiting, proposals, forming}`, counts only, published when they
+  change. A waiting client asks `status` (the SDK's `watch()`).
 
 ## `rooms` (key: the directory, default `main`)
 
@@ -76,7 +106,7 @@ Creates rooms and holds the public listing and each player's invites.
 | `find` | player | `{code}` | `{key, game, visibility}`; `not_found` |
 | `invites` | player | none | the caller's invites `[{room, game, name, from, role, at}]` (at most 50) |
 | `decline` | player | `{room}` | true |
-| `create_ranked` | instance (`matchmaker`) | `{game, pool, players: [id]}` | `{key}` |
+| `create_ranked` | instance (`ranked`) | `{game, pool, players: [id]}` | `{key}` |
 | `update` | instance (`room`) | the room's summary | true |
 | `close` | instance (`room`) | `{key}` | true |
 | `invite` / `uninvite` | instance (`room`) | `{room, player, role, from}` / `{room, player}` | true |

@@ -1,20 +1,20 @@
 # Making turn-based games with rooms
 
 How to build a turn-based multiplayer game (board, card, dice, party games) on the SDK's
-`CrowdyRoomDirectory`, `CrowdyRoom` and `CrowdyRatings`. The API reference is the
+`CrowdyRoomDirectory`, `CrowdyRoom`, `CrowdyRatings` and the ranked queue. The API reference is the
 [SDK README](../addons/crowdy_sdk/README.md); the exact hub contract is [hubs.md](hubs.md);
 the hubs themselves (and how to deploy them) are in [hubs/](../hubs/README.md).
 
 ## How it works
 
-One deployment of the `rooms`, `room` and `rating` hubs serves every game of an app. The hubs
+One deployment of the `rooms`, `room`, `rating` and `ranked` hubs serves every game of an app. The hubs
 never know a game's rules. They keep:
 
 - who is in a room (players, spectators, invites, a join code) and its lobby;
 - whose turn it is, and every move in order;
 - hidden information: decks, hands and resources nobody else can read;
 - random numbers no player can predict (dice, shuffles);
-- the result, and Elo ratings for ranked games.
+- the result, and Elo ratings for ranked games, with a matchmaking queue by rating.
 
 **Your game client runs the rules.** Every client applies each move it receives to its own copy
 of the game, and checks it. The hub does not stop an illegal move; the honest players see it,
@@ -256,9 +256,48 @@ ratings.board_changed.connect(_show_leaderboard)
 await ratings.watch().completed
 ```
 
-Teammates are not rated against each other, and co-op games change no rating. Any player can
-create a ranked room, so friends could trade wins; queue-made ranked rooms (a matchmaker that
-reserves the room for its players) are planned.
+Teammates are not rated against each other, and co-op games change no rating.
+
+### Ranked matchmaking
+
+Any player can create a ranked room, so friends could trade wins. For a ladder that counts,
+match players with the `ranked` queue instead: `Crowdy.kit.ranked_queue("<game>:<queue>")`.
+It reads every player's rating from the `rating` hub (whatever the client sends is ignored),
+matches players of close ratings, and once everyone accepts it creates a ranked room reserved
+for them; `matched` gives that room's key.
+
+```gdscript
+var queue := Crowdy.kit.ranked_queue("checkers:ranked")
+
+func find_match() -> void:
+	queue.matched.connect(_on_matched, CONNECT_ONE_SHOT)
+	queue.place_changed.connect(_on_place)
+	var joined: CrowdyResult = await queue.join().completed
+	if joined.ok:
+		queue.watch()        # asks for the place every 2 s while waiting
+
+func _on_place(place: Dictionary) -> void:
+	if place.state == "proposed":
+		# place.players and place.ratings: show who was found, then accept (or decline).
+		await queue.accept().completed
+
+# The room is reserved: only the matched players may join, and the first to join hosts.
+# From here it is any room (`_open()` above): ready up, and the host starts it.
+func _on_matched(room_key: String) -> void:
+	queue.unwatch()
+	var joined: CrowdyResult = await Crowdy.kit.room(room_key).join().completed
+	if joined.ok:
+		await _open(room_key)
+```
+
+- The queue's name is the rating pool: the room is rated in it, and the game is the part
+  before the `:`.
+- `join(rating, party)`'s `rating` is ignored. A party (`join(0, [friend_ids])`, each friend
+  confirming) is matched whole, at its members' average rating; it must be smaller than a
+  match.
+- Players per match (2 by default) and how fast the rating window widens are set per queue in
+  `hubs/ranked/src/settings.rs`. A four-player game needs an entry there.
+- The queue never says who waits: a waiting client polls with `watch()`.
 
 ## Recipes
 
