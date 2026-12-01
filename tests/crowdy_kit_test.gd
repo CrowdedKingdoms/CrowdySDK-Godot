@@ -55,6 +55,14 @@ func test_stopped_queue_refuses_calls() -> void:
 	assert_dict(queue.get_place()).is_empty()
 
 
+func test_ranked_queue_is_its_own_object_per_pool() -> void:
+	var ranked := _kit.ranked_queue("chess:ranked")
+	assert_object(_kit.ranked_queue("chess:ranked")).is_same(ranked)
+	assert_object(_kit.queue("chess:ranked")).is_not_same(ranked)
+	assert_str(ranked.get_name()).is_equal("chess:ranked")
+	assert_str(_complete(ranked.join()).error_code).is_equal("NOT_STARTED")
+
+
 func test_stopped_session_refuses_calls() -> void:
 	var session := _kit.session("m1")
 	for call: Callable in [session.join, session.leave, session.ready.bind(true), session.start_game, session.watch]:

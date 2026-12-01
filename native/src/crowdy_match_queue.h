@@ -15,8 +15,9 @@
 
 namespace crowdy_godot {
 
-// One matchmaking queue of the app's `matchmaker` hub, as CrowdyKit.queue(name) returns it: one
-// object per name, kept across CrowdyKit.stop() and start() so connected signals stay connected.
+// One matchmaking queue, as CrowdyKit.queue(name) (the app's `matchmaker` hub) or
+// CrowdyKit.ranked_queue(pool) (its `ranked` hub, same protocol) returns it: one object per
+// name, kept across CrowdyKit.stop() and start() so connected signals stay connected.
 // While the kit is stopped its calls fail with NOT_STARTED.
 class CrowdyMatchQueue : public godot::RefCounted {
 	GDCLASS(CrowdyMatchQueue, godot::RefCounted)

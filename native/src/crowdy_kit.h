@@ -31,9 +31,9 @@ namespace crowdy_godot {
 // same app token and refreshes it with the session. Every kit object shares one hub connection
 // (a KitRuntime), opened on the first call; it is not the realtime connection.
 //
-// queue(), session(), ratings(), rooms(), room() and topic() hand out one object per name,
-// kept across stop() and start(); call_hub() reaches any hub by name. Call poll() once per frame
-// on the main thread; every signal and request completion is delivered from it.
+// queue(), ranked_queue(), session(), ratings(), rooms(), room() and topic() hand out one object
+// per name, kept across stop() and start(); call_hub() reaches any hub by name. Call poll() once
+// per frame on the main thread; every signal and request completion is delivered from it.
 class CrowdyKit : public godot::RefCounted {
 	GDCLASS(CrowdyKit, godot::RefCounted)
 
@@ -46,6 +46,7 @@ public:
 	void poll();
 
 	godot::Ref<CrowdyMatchQueue> queue(const godot::String &p_name);
+	godot::Ref<CrowdyMatchQueue> ranked_queue(const godot::String &p_pool);
 	godot::Ref<CrowdyKitSession> session(const godot::String &p_key);
 	godot::Ref<CrowdyRatings> ratings(const godot::String &p_pool);
 	godot::Ref<CrowdyRoomDirectory> rooms(const godot::String &p_directory);
@@ -64,10 +65,13 @@ private:
 	std::shared_ptr<crowdy::CrowdyClient> client;
 	std::shared_ptr<crowdy::kit::KitRuntime> runtime;
 	std::unique_ptr<crowdy::kit::MatchmakingKit> matchmaking;
+	// The app's `ranked` hub speaks the matchmaker's protocol, so the same kit module drives it.
+	std::unique_ptr<crowdy::kit::MatchmakingKit> ranked_matchmaking;
 	std::unique_ptr<crowdy::kit::SessionsKit> sessions_kit;
 	int64_t player_id = 0;
 
 	std::map<std::string, godot::Ref<CrowdyMatchQueue>> queues;
+	std::map<std::string, godot::Ref<CrowdyMatchQueue>> ranked_queues;
 	std::map<std::string, godot::Ref<CrowdyKitSession>> sessions;
 	std::map<std::string, godot::Ref<CrowdyRatings>> pools;
 	std::map<std::string, godot::Ref<CrowdyRoomDirectory>> directories;

@@ -19,6 +19,8 @@ namespace {
 // The starter hubs' node types, as CrowdyCPP's GameKitNodeTypes names them.
 const char *const MATCHMAKER_NODE = "matchmaker";
 const char *const SESSION_NODE = "session";
+// The app's ranked matchmaker (hubs/ranked), keyed by rating pool.
+const char *const RANKED_NODE = "ranked";
 
 // The values of a map of kit objects, copied first: a script reacting to a signal may ask for
 // another object, which changes the map.
@@ -58,6 +60,7 @@ Error CrowdyKit::start(const Ref<CrowdyGameSession> &p_session) {
 	runtime = std::make_shared<crowdy::kit::KitRuntime>(game.token.appId, &client->exec(),
 			client->graphqlClient().dispatcher(), std::move(options));
 	matchmaking = std::make_unique<crowdy::kit::MatchmakingKit>(runtime, MATCHMAKER_NODE);
+	ranked_matchmaking = std::make_unique<crowdy::kit::MatchmakingKit>(runtime, RANKED_NODE);
 	sessions_kit = std::make_unique<crowdy::kit::SessionsKit>(runtime, SESSION_NODE);
 	player_id = crowdy::graphql::parseBigInt(game.token.userId).value_or(0);
 	if (player_id == 0) {
@@ -66,6 +69,9 @@ Error CrowdyKit::start(const Ref<CrowdyGameSession> &p_session) {
 
 	for (auto &[name, queue] : queues) {
 		queue->attach(matchmaking->queue(name));
+	}
+	for (auto &[pool, queue] : ranked_queues) {
+		queue->attach(ranked_matchmaking->queue(pool));
 	}
 	for (auto &[key, session] : sessions) {
 		session->attach(sessions_kit->open(key));
@@ -87,6 +93,9 @@ Error CrowdyKit::start(const Ref<CrowdyGameSession> &p_session) {
 
 void CrowdyKit::stop() {
 	for (auto &[name, queue] : queues) {
+		queue->detach();
+	}
+	for (auto &[pool, queue] : ranked_queues) {
 		queue->detach();
 	}
 	for (auto &[key, session] : sessions) {
@@ -111,6 +120,7 @@ void CrowdyKit::stop() {
 		runtime->close();
 	}
 	sessions_kit.reset();
+	ranked_matchmaking.reset();
 	matchmaking.reset();
 	runtime.reset();
 	client.reset();
@@ -127,6 +137,9 @@ void CrowdyKit::poll() {
 		client->poll();
 	}
 	for (const Ref<CrowdyMatchQueue> &queue : values_of(queues)) {
+		queue->flush();
+	}
+	for (const Ref<CrowdyMatchQueue> &queue : values_of(ranked_queues)) {
 		queue->flush();
 	}
 	for (const Ref<CrowdyKitSession> &session : values_of(sessions)) {
@@ -156,6 +169,20 @@ Ref<CrowdyMatchQueue> CrowdyKit::queue(const String &p_name) {
 		queue->setup(p_name);
 		if (matchmaking) {
 			queue->attach(matchmaking->queue(name));
+		}
+	}
+	return queue;
+}
+
+Ref<CrowdyMatchQueue> CrowdyKit::ranked_queue(const String &p_pool) {
+	ERR_FAIL_COND_V_MSG(!p_pool.contains(":"), Ref<CrowdyMatchQueue>(), "A ranked queue is named by its rating pool, <game>:<queue>, such as \"chess:ranked\".");
+	const std::string pool = to_std(p_pool);
+	Ref<CrowdyMatchQueue> &queue = ranked_queues[pool];
+	if (queue.is_null()) {
+		queue.instantiate();
+		queue->setup(p_pool);
+		if (ranked_matchmaking) {
+			queue->attach(ranked_matchmaking->queue(pool));
 		}
 	}
 	return queue;
@@ -254,6 +281,7 @@ void CrowdyKit::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("is_started"), &CrowdyKit::is_started);
 	ClassDB::bind_method(D_METHOD("poll"), &CrowdyKit::poll);
 	ClassDB::bind_method(D_METHOD("queue", "name"), &CrowdyKit::queue);
+	ClassDB::bind_method(D_METHOD("ranked_queue", "pool"), &CrowdyKit::ranked_queue);
 	ClassDB::bind_method(D_METHOD("session", "key"), &CrowdyKit::session);
 	ClassDB::bind_method(D_METHOD("ratings", "pool"), &CrowdyKit::ratings);
 	ClassDB::bind_method(D_METHOD("rooms", "directory"), &CrowdyKit::rooms, DEFVAL("main"));
