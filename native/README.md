@@ -41,9 +41,10 @@ not reload the library while running. The extension targets the Godot 4.7 API
 | `crowdy_game_session.*` | `CrowdyGameSession`: the realtime session (CrowdyCPP's `startGameSession` and `WorldSession`) as signals, voxel edits sent, heard and read, and proximity voice sent and received. |
 | `voice_chat.*` | `VoiceChat` (not a Godot class): Godot audio to Opus voice packets and back, with CrowdyCPP's voice convention (packetizer, jitter buffer). |
 | `crowdy_request.*`, `crowdy_result.*` | `CrowdyRequest` (awaitable) and `CrowdyResult`; `PendingRequests` tracks a class's open requests. |
-| `crowdy_kit.*` | `CrowdyKit`: CrowdyCPP's Game Kit over the game session's client. It owns the one `KitRuntime` (hub connection) every kit object shares, builds the `matchmaker` and `session` modules on it, hands out the classes below, and calls any hub (`call_hub`). |
+| `crowdy_kit.*` | `CrowdyKit`: CrowdyCPP's Game Kit over the game session's client. It owns the one `KitRuntime` (hub connection) every kit object shares, builds the `matchmaker`, `session` and `leaderboard` modules on it, hands out the classes below, and calls any hub (`call_hub`). |
 | `crowdy_match_queue.*` | `CrowdyMatchQueue`: one matchmaking queue (`MatchQueue`). |
 | `crowdy_kit_session.*` | `CrowdyKitSession`: one game session (`GameSessionHandle`). |
+| `crowdy_leaderboard.*` | `CrowdyLeaderboard`: one board of the `leaderboard` starter (`LeaderboardHandle`, built by the kit's `LeaderboardsKit`). |
 | `crowdy_ratings.*` | `CrowdyRatings`: one pool of the `rating` hub (calls, and the `board` topic as a `HubState`). |
 | `crowdy_room_directory.*` | `CrowdyRoomDirectory`: the `rooms` hub (calls, the `rooms` topic, the player's invites as a `PrivateState`). |
 | `crowdy_room.*` | `CrowdyRoom`: one room of the `room` hub, its state a `PrivateState` read with `state`. |
