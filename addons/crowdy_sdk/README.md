@@ -332,10 +332,32 @@ data (whatever the last move set), and `code` is shown to members only. The hub 
 for each caller and tells members and invited players when it changed, so a private room's
 state never reaches anyone else.
 
+**Hidden information** (hands, decks, secret roles) lives in the room's **piles**, which the game
+declares when it creates the room (`config.piles`): `secret` piles nobody reads (a deck, which
+the hub shuffles itself), `owner` piles one player reads (`hand:<id>`), and `public` ones. A move
+changes piles with `ops`, which the hub applies without knowing the rules:
+
+```gdscript
+# Create: a 52-card deck nobody sees, a hand per player, a public discard pile.
+await Crowdy.kit.rooms().create({"game": "rummy", "max_players": 4, "config": {"piles": {
+		"deck": {"visibility": "secret", "items": DECK},
+		"hand": {"visibility": "owner", "per_player": true},
+		"discard": {"visibility": "public"}}}}).completed
+# A turn: draw one card unseen, then discard a card from the hand.
+await room.act({"move": "draw_discard", "ops": [
+		{"op": "move", "from": "deck", "to": "hand", "count": 1},
+		{"op": "move", "from": "hand", "to": "discard", "items": ["7H"]}]}).completed
+# The player's own hand: room.get_private().piles["hand:%d" % Crowdy.kit.get_player_id()]
+```
+
+Everyone else sees only pile sizes (`state.pile_sizes`) until the game ends (`state.final`).
+See [docs/hubs.md](../../docs/hubs.md) for every op.
+
 | Method | Description |
 |---|---|
 | `watch() -> CrowdyRequest`, `unwatch()`, `refresh() -> CrowdyRequest` | Reads the room and reads it again on every change; `state_changed` fires each time. Refusal: `forbidden` (a private room you are not in or invited to). |
 | `get_state() -> Dictionary` | The last state read; empty before `watch()`. |
+| `get_private() -> Dictionary` | The player's own hidden view, `{piles: {name: [item]}, data}`, read with the state and again when it changes; empty for spectators. |
 | `join(code := "") -> CrowdyRequest` | Takes a seat. A private room needs an invite or its code. Refusals: `forbidden`, `full`, `started`, `reserved` (a ranked match's room). |
 | `spectate(code := "") -> CrowdyRequest` | Watches without a seat, when the room's `spectators` allows it, or with a spectator invite. Refusals: `forbidden`, `full`. |
 | `leave() -> CrowdyRequest` | Leaves the seat or stops spectating. Leaving a game in play resigns it. |
@@ -343,13 +365,13 @@ state never reaches anyone else.
 | `uninvite(player)`, `kick(player) -> CrowdyRequest` | The host withdraws an invite or removes a player or spectator. |
 | `configure(config: Dictionary) -> CrowdyRequest` | The host, in the lobby: `name`, `visibility`, `max_players`, `spectators`, `config`. |
 | `ready(ready := true)`, `start_game() -> CrowdyRequest` | As in `CrowdyKitSession`: everyone ready, then the host starts. |
-| `act(action: Dictionary) -> CrowdyRequest` | Plays a move in turn: `{move, state, next}` by convention (the move, the game state after it, and who plays next; without `next` the turn passes round the seats). Refusals: `not_your_turn`, `finished`. |
+| `act(action: Dictionary) -> CrowdyRequest` | Plays a move in turn: `{move, state, next, ops, private}` (the move, the public game state after it, who plays next (without `next` the turn passes round the seats), pile `ops`, and players' private `data`). Refusals: `not_your_turn`, `finished`, `bad_request` (an op that cannot apply). |
 | `report_result(result: Dictionary) -> CrowdyRequest` | Ends the game: `{winner: id}`, `{draw: true}` or `{ranking: [ids]}`. The result stands once every player reported the same one; reports that differ leave the game `disputed` and unrated. |
 | `resign() -> CrowdyRequest` | Loses the game at once. |
 | `get_role() -> String` | `player`, `spectator`, `invited`, or empty. |
 | `is_host() -> bool`, `is_my_turn() -> bool`, `current_turn() -> int` | From the last state read (turn is 0 outside `playing`). |
 
-Signal: `state_changed(state)`.
+Signals: `state_changed(state)`, `private_changed(view)`.
 
 ```gdscript
 # Host a private chess room and invite a friend to play and another to watch.

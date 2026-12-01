@@ -90,6 +90,7 @@ One game, from lobby to result.
 |---|---|---|---|
 | `open` | instance (`rooms`) | the options, `host`, `code`, `reserved?` | true; `conflict` if already open |
 | `state` | player | none | the room (below); `forbidden` to others when private |
+| `private` | player | none | the caller's own view: `{piles: {name: [item]}, data}` (empty for spectators and others) |
 | `join` | player | `{code?}` | true; `forbidden`, `full`, `started`, `reserved` |
 | `spectate` | player | `{code?}` | true; `forbidden`, `full` |
 | `leave` | player | none | true (in `playing`, a player leaving resigns) |
@@ -98,7 +99,7 @@ One game, from lobby to result.
 | `configure` | host, in `lobby` | `{name?, visibility?, max_players?, spectators?, config?}` | true |
 | `ready` | player | `{ready}` | true; `not_member` |
 | `start` | host | none | true; `forbidden`, `not_ready`, `too_few_players`, `started` |
-| `act` | player, on their turn | `{move, state?, next?}` | true; `not_your_turn`, `finished` |
+| `act` | player, on their turn | `{move, state?, next?, ops?, private?}` | true; `not_your_turn`, `finished`, `bad_request` (an op that cannot apply) |
 | `report` | player, in `playing` | `{winner}`, `{draw: true}` or `{ranking: [id]}` | true; `conflict` once a different result stands |
 | `resign` | player, in `playing` | none | true |
 
@@ -116,6 +117,24 @@ The room: `{key, game, name, visibility, code, host, phase, players, spectators,
   `resign` or a player leaving stands at once. When reports differ the room becomes `finished`
   with `result: {disputed: true}` and is not rated. After a turn time-out (config `turn_ms`,
   default none) with no move, the room may call it for the waiting side.
+- Hidden information, without the hub knowing any rules, is held in **piles**: named lists of
+  items (cards, tiles, roles; any hub data). The game declares them in `config.piles` at
+  creation: `{<name>: {visibility, items?, per_player?}}`. `visibility` is `secret` (nobody
+  reads it: a deck), `owner` (one player: with `per_player: true` there is one pile per player,
+  named `<name>:<id>`, such as `hand:17`), or `public` (in `state.piles` for everyone: a discard
+  pile). `start` fills piles from `items` and shuffles `secret` ones with the hub's own random
+  source, so no player ever knows the order.
+- `act`'s `ops` change piles in order, all or none: `{op: "shuffle", pile}`,
+  `{op: "move", from, to, count?, items?, top?}` (`count` items from the top of a secret pile,
+  or the listed `items` from a pile the caller may read; `hand` means the caller's own `hand:<id>`),
+  and `{op: "reveal", pile, items?}` (copies items of the caller's own pile into the public
+  `state.revealed` for everyone). A player may only take named items out of piles they can read.
+- `act`'s `private` (`{<id>: data}`) sets players' private `data` (a secret role the mover
+  assigned, for games where the mover may know it). `private` answers each player only their own
+  piles and `data`, and a `changed` with `what: "private"` goes to the players whose view changed.
+- Spectators and others see piles only as counts in `state.pile_sizes` (`{name: count}`), until
+  the game is `finished`: then `state.final` holds every pile and private `data`, unless
+  `config.reveal_at_end` is false.
 - When a result stands: `phase: finished`, `result` set, and, if `ranked`, `rating.record` on
   the pool.
 - Every change sends a `changed` message with `what: "room"` to members, spectators and
