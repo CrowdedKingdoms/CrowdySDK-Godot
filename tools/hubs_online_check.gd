@@ -1,16 +1,11 @@
-extends SceneTree
+extends Control
 ## Checks a deploy of the app's hubs (hubs/README.md) with two real players: rooms, invites,
 ## hidden piles and counters, dice, results, ratings and the ranked queue.
 ##
-## It signs in two accounts of the app, so it runs by hand, never in the offline tests:
-## [codeblock]
-## $env:CROWDY_CHECK_A_EMAIL = "..."; $env:CROWDY_CHECK_A_PASSWORD = "..."
-## $env:CROWDY_CHECK_B_EMAIL = "..."; $env:CROWDY_CHECK_B_PASSWORD = "..."
-## godot_console --headless --path . -s res://tools/hubs_online_check.gd
-## [/codeblock]
-## Both accounts must be able to play the app (confirmed email, documents accepted). The exit
-## code is the number of failed checks. Each run plays one rated game, so it moves both
-## accounts' ratings in the pool [constant POOL].
+## Open hubs_online_check.tscn, run it (F6), type two accounts that can play the app (confirmed
+## email, documents accepted) and press Run. It signs both in, so it runs by hand, never in the
+## offline tests. Each run plays one rated game, so it moves both accounts' ratings in the pool
+## [constant POOL].
 
 ## A pool of its own, so the check never touches a real game's ladder.
 const POOL := "hubcheck:ranked"
@@ -20,18 +15,30 @@ const TIMEOUT_S := 20
 const RATING_TIMEOUT_S := 45
 
 var _failures := 0
+var _players: Array[Account] = []
+
+@onready var _email_a: LineEdit = %EmailA
+@onready var _password_a: LineEdit = %PasswordA
+@onready var _email_b: LineEdit = %EmailB
+@onready var _password_b: LineEdit = %PasswordB
+@onready var _run_button: Button = %Run
+@onready var _output: TextEdit = %Output
 
 
 ## One signed-in account with its own session and kit, as a game would have through the
 ## Crowdy autoload.
 class Account:
 	var label: String
+	var email: String
+	var password: String
 	var identity: CrowdyIdentity
 	var session := CrowdyGameSession.new()
 	var kit := CrowdyKit.new()
 
-	func _init(p_label: String, api_url: String) -> void:
+	func _init(p_label: String, p_email: String, p_password: String, api_url: String) -> void:
 		label = p_label
+		email = p_email
+		password = p_password
 		identity = CrowdyIdentity.create(api_url, false)
 
 	func poll() -> void:
@@ -43,24 +50,19 @@ class Account:
 		return kit.get_player_id()
 
 
-var _players: Array[Account] = []
-
-
-func _initialize() -> void:
-	_run.call_deferred()
-
-
-func _process(_delta: float) -> bool:
+func _process(_delta: float) -> void:
 	for player in _players:
 		player.poll()
-	return false
 
 
-func _run() -> void:
+func _on_run_pressed() -> void:
+	_run_button.disabled = true
+	_output.text = ""
+	_failures = 0
 	var api_url: String = ProjectSettings.get_setting("crowdy/api_url", "")
 	var app_id: String = ProjectSettings.get_setting("crowdy/app_id", "")
-	var a := Account.new("A", api_url)
-	var b := Account.new("B", api_url)
+	var a := Account.new("A", _email_a.text.strip_edges(), _password_a.text, api_url)
+	var b := Account.new("B", _email_b.text.strip_edges(), _password_b.text, api_url)
 	_players = [a, b]
 
 	if await _sign_in(a, app_id) and await _sign_in(b, app_id):
@@ -73,19 +75,17 @@ func _run() -> void:
 	for player in _players:
 		player.kit.stop()
 		player.session.stop()
-	print("\n%s: %d failed check(s)" % ["FAILED" if _failures else "PASSED", _failures])
-	quit(_failures)
+	_players = []
+	_log("\n%s: %d failed check(s)" % ["FAILED" if _failures else "PASSED", _failures])
+	_run_button.disabled = false
 
 
 # --- The checks ---------------------------------------------------------------------------
 
 func _sign_in(player: Account, app_id: String) -> bool:
-	var email := OS.get_environment("CROWDY_CHECK_%s_EMAIL" % player.label)
-	var password := OS.get_environment("CROWDY_CHECK_%s_PASSWORD" % player.label)
-	if email.is_empty() or password.is_empty():
-		return _check(false, "player %s signs in" % player.label,
-				"set CROWDY_CHECK_%s_EMAIL and CROWDY_CHECK_%s_PASSWORD" % [player.label, player.label])
-	var result := await _await(player.identity.sign_in(email, password))
+	if player.email.is_empty() or player.password.is_empty():
+		return _check(false, "player %s signs in" % player.label, "type player %s's email and password" % player.label)
+	var result := await _await(player.identity.sign_in(player.email, player.password))
 	if not _check_ok(result, "player %s signs in" % player.label):
 		return false
 	result = await _await(player.identity.mint_app_token(app_id))
@@ -106,7 +106,7 @@ func _ratings(a: Account, b: Account) -> Array:
 		if not _check_ok(me, "rating.me answers player %s" % player.label):
 			return []
 		entries.append(me.data)
-	print("  ratings before: A %d, B %d" % [entries[0].rating, entries[1].rating])
+	_log("  ratings before: A %d, B %d" % [entries[0].rating, entries[1].rating])
 	return entries
 
 
@@ -218,7 +218,7 @@ func _check_ratings(a: Account, b: Account, before: Array) -> void:
 			RATING_TIMEOUT_S)
 	if not _check(rated, "the rating hub recorded the game", str(after)):
 		return
-	print("  ratings after: A %d, B %d" % [after[0].rating, after[1].rating])
+	_log("  ratings after: A %d, B %d" % [after[0].rating, after[1].rating])
 	_check(after[0].rating > before[0].rating and after[1].rating < before[1].rating,
 			"the winner gained, the loser lost", "")
 	var history := await _await(a.kit.ratings(POOL).history(1))
@@ -268,7 +268,7 @@ func _await(request: CrowdyRequest) -> CrowdyResult:
 	request.completed.connect(func(result: CrowdyResult) -> void: results.append(result))
 	var deadline := Time.get_ticks_msec() + TIMEOUT_S * 1000.0
 	while results.is_empty() and Time.get_ticks_msec() < deadline:
-		await process_frame
+		await get_tree().process_frame
 	return results[0] if not results.is_empty() else CrowdyResult.failure("TIMEOUT", "no answer in %d s" % TIMEOUT_S)
 
 
@@ -278,16 +278,16 @@ func _until(condition: Callable, timeout_s := TIMEOUT_S) -> bool:
 	while Time.get_ticks_msec() < deadline:
 		if await condition.call():
 			return true
-		await create_timer(0.5).timeout
+		await get_tree().create_timer(0.5).timeout
 	return false
 
 
 func _check(passed: bool, what: String, detail: String) -> bool:
 	if passed:
-		print("PASS  ", what)
+		_log("PASS  " + what)
 	else:
 		_failures += 1
-		print("FAIL  ", what, "\n      ", detail)
+		_log("FAIL  %s\n      %s" % [what, detail])
 	return passed
 
 
@@ -297,3 +297,10 @@ func _check_ok(result: CrowdyResult, what: String) -> bool:
 
 func _describe(result: CrowdyResult) -> String:
 	return str(result.data) if result.ok else "%s: %s" % [result.error_code, result.error_message]
+
+
+## Shows a line in the output box (select it there to copy it) and in Godot's Output panel.
+func _log(line: String) -> void:
+	print(line)
+	_output.text += line + "\n"
+	_output.scroll_vertical = _output.get_line_count()
