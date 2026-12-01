@@ -31,6 +31,10 @@ var session := CrowdyGameSession.new()
 ## the game, so their connected signals survive restarts too.
 var kit := CrowdyKit.new()
 
+## Player safety: communication settings, contacts, blocks, reports and parental consent.
+## [method start_session] starts it with [member session]'s sign-in, like [member kit].
+var safety := CrowdySafety.new()
+
 
 func _init() -> void:
 	# The session keeps the player present (heartbeats) and receives updates while the game is
@@ -42,6 +46,7 @@ func _process(_delta: float) -> void:
 	identity.poll()
 	session.poll()
 	kit.poll()
+	safety.poll()
 
 
 ## Mints an app token for [param app_id] (the [code]crowdy/app_id[/code] project setting when
@@ -61,4 +66,5 @@ func start_session(config: CrowdySessionConfig = null, app_id := "") -> CrowdyRe
 	var started: CrowdyResult = await session.start(minted.data, settings).completed
 	if started.ok:
 		kit.start(session)
+		safety.start(session)
 	return started

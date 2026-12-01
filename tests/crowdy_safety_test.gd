@@ -93,3 +93,8 @@ func test_report_checks_its_reason_details_and_actor() -> void:
 	var actor_id := "0123456789abcdef0123456789abcdef"
 	var report := _safety.report_player(17, CrowdySafety.REASON_CHEATING, "x".repeat(1000), "2026-12-01T10:00:00Z", actor_id)
 	assert_str(_complete(report).error_code).is_equal("NOT_STARTED")
+
+
+func test_crowdy_autoload_owns_a_stopped_safety() -> void:
+	assert_object(Crowdy.safety).is_instanceof(CrowdySafety)
+	assert_bool(Crowdy.safety.is_started()).is_false()
