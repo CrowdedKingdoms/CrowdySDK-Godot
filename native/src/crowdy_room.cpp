@@ -148,7 +148,7 @@ Ref<CrowdyRequest> CrowdyRoom::act(const Dictionary &p_action) {
 
 Ref<CrowdyRequest> CrowdyRoom::report_result(const Dictionary &p_result) {
 	if (p_result.is_empty()) {
-		return hub.get_calls().fail("INVALID_ARGUMENT", "A result names a winner, a draw or a ranking: {\"winner\": id}, {\"draw\": true} or {\"ranking\": [ids]}.");
+		return hub.get_calls().fail("INVALID_ARGUMENT", "A result names a winner, a draw, a ranking or the winning side: {\"winner\": id}, {\"draw\": true}, {\"ranking\": [ids]} or {\"winners\": [ids]}.");
 	}
 	return hub.call("report", p_result, true);
 }
@@ -225,7 +225,12 @@ bool CrowdyRoom::is_host() const {
 }
 
 bool CrowdyRoom::is_my_turn() const {
-	return player_id != 0 && current_turn() == player_id;
+	if (player_id == 0) {
+		return false;
+	}
+	const Dictionary room = get_state();
+	// Several players may wait to move at once (simultaneous turns); `turn` names only the first.
+	return String(room.get("phase", String())) == "playing" && holds(room.get("waiting", Variant()), player_id);
 }
 
 int64_t CrowdyRoom::current_turn() const {

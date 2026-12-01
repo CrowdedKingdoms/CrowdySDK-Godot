@@ -282,18 +282,20 @@ if joined.ok:
 
 `CrowdyRatings`, `CrowdyRoomDirectory` and `CrowdyRoom` call three hubs the app deploys: `rating`,
 `rooms` and `room`. They are not starter hubs: [docs/hubs.md](../../docs/hubs.md) is the contract
-they implement, what each call takes and answers. Until they are deployed every call fails with
-`NOT_FOUND`.
+they implement, what each call takes and answers; [hubs/](../../hubs/README.md) holds them and
+their deploy guide. Until they are deployed every call fails with `NOT_FOUND`.
+[docs/turn-based-games.md](../../docs/turn-based-games.md) shows how to build a game on them.
 
 They are game-agnostic, so one app (and one set of hubs) can host many games: every room names
 its `game` (`"chess"`, `"ludo"`), and rating pools and queues are named `<game>:<mode>`
 (`chess:ranked`). The hubs keep who plays, whose turn it is and the moves; the game's own rules
 run in the game, which checks every move it receives (or in a hub written for that game).
 
-**Ranked matchmaking.** Join a `CrowdyMatchQueue` as before. With the rating hubs deployed, the
-matchmaker takes each player's rating from the `rating` hub and ignores the one sent with
-`join()`, the proposal's place carries each player's `ratings`, and `matched` gives a room key
-(open it with `room(key)`). Players never set ratings: the `room` hub reports the result, and the
+**Ranked matchmaking** (needs a ranked `matchmaker` hub, not written yet: see
+[docs/hubs.md](../../docs/hubs.md)). Join a `CrowdyMatchQueue` as before. The ranked matchmaker
+takes each player's rating from the `rating` hub and ignores the one sent with `join()`, the
+proposal's place carries each player's `ratings`, and `matched` gives a room key (open it with
+`room(key)`). Until then, a room created with `ranked` is rated the same way. Players never set ratings: the `room` hub reports the result, and the
 `rating` hub moves both sides' ratings (Elo).
 
 #### `CrowdyRatings`
@@ -325,10 +327,12 @@ Signals: `rooms_changed(rooms)`, `invites_changed(invites)`.
 
 #### `CrowdyRoom`
 
-A room goes from `lobby` to `playing` to `finished`. Its state is
-`{key, game, name, visibility, code, host, phase, players, spectators, invited, ready, turn,
-config, moves, state, result}`; `invited` is a list of `{player, role}`, `state` is the game's own
-data (whatever the last move set), and `code` is shown to members only. The hub reads the room
+A room goes from `lobby` to `playing` to `finished`, and `closed` once empty or idle. Its state
+is `{key, game, name, visibility, code, host, phase, players, spectators, invited, ready, turn,
+waiting, min_players, max_players, allow_spectators, config, moves, state, result, ranked,
+resigned}`; `waiting` lists the players who may move now (`turn` is the first of them);
+`invited` is a list of `{player, role}`, `state` is the game's own data (whatever the last move
+set), and `code` is shown to members only. The hub reads the room
 for each caller and tells members and invited players when it changed, so a private room's
 state never reaches anyone else.
 
@@ -351,13 +355,16 @@ await room.act({"move": "draw_discard", "ops": [
 ```
 
 Everyone else sees only pile sizes (`state.pile_sizes`) until the game ends (`state.final`).
-See [docs/hubs.md](../../docs/hubs.md) for every op.
+Hidden **counters** (resources: `config.counters`, ops `add` and `transfer`) work the same way,
+and the hub rolls dice (`roll`) and shuffles with numbers no player can predict.
+See [docs/hubs.md](../../docs/hubs.md) for every op, and [hubs/](../../hubs/README.md) for the
+hubs themselves.
 
 | Method | Description |
 |---|---|
 | `watch() -> CrowdyRequest`, `unwatch()`, `refresh() -> CrowdyRequest` | Reads the room and reads it again on every change; `state_changed` fires each time. Refusal: `forbidden` (a private room you are not in or invited to). |
 | `get_state() -> Dictionary` | The last state read; empty before `watch()`. |
-| `get_private() -> Dictionary` | The player's own hidden view, `{piles: {name: [item]}, data}`, read with the state and again when it changes; empty for spectators. |
+| `get_private() -> Dictionary` | The player's own hidden view, `{piles: {name: [item]}, counters: {name: n}, data}`, read with the state and again when it changes; empty for spectators. |
 | `join(code := "") -> CrowdyRequest` | Takes a seat. A private room needs an invite or its code. Refusals: `forbidden`, `full`, `started`, `reserved` (a ranked match's room). |
 | `spectate(code := "") -> CrowdyRequest` | Watches without a seat, when the room's `spectators` allows it, or with a spectator invite. Refusals: `forbidden`, `full`. |
 | `leave() -> CrowdyRequest` | Leaves the seat or stops spectating. Leaving a game in play resigns it. |
@@ -365,11 +372,11 @@ See [docs/hubs.md](../../docs/hubs.md) for every op.
 | `uninvite(player)`, `kick(player) -> CrowdyRequest` | The host withdraws an invite or removes a player or spectator. |
 | `configure(config: Dictionary) -> CrowdyRequest` | The host, in the lobby: `name`, `visibility`, `max_players`, `spectators`, `config`. |
 | `ready(ready := true)`, `start_game() -> CrowdyRequest` | As in `CrowdyKitSession`: everyone ready, then the host starts. |
-| `act(action: Dictionary) -> CrowdyRequest` | Plays a move in turn: `{move, state, next, ops, private}` (the move, the public game state after it, who plays next (without `next` the turn passes round the seats), pile `ops`, and players' private `data`). Refusals: `not_your_turn`, `finished`, `bad_request` (an op that cannot apply). |
-| `report_result(result: Dictionary) -> CrowdyRequest` | Ends the game: `{winner: id}`, `{draw: true}` or `{ranking: [ids]}`. The result stands once every player reported the same one; reports that differ leave the game `disputed` and unrated. |
+| `act(action: Dictionary) -> CrowdyRequest` | Plays a move in turn: `{move, state, next, ops, private}` (the move, the public game state after it, who plays next, pile and counter `ops`, and players' private `data`). `next` is a player id, or a list of ids who then each move once, in any order (simultaneous turns: only the last of them sends the next `next`); without it the turn passes round the seats. Refusals: `not_your_turn`, `finished`, `bad_request`, and an op's own (`empty`, `insufficient`, ...). |
+| `report_result(result: Dictionary) -> CrowdyRequest` | Ends the game: `{winner: id}`, `{draw: true}`, `{ranking: [ids]}`, or `{winners: [ids]}` (the winning side: a team; everyone or nobody in a co-op game, which changes no rating). The result stands once every player reported the same one; reports that differ leave the game `disputed` and unrated. |
 | `resign() -> CrowdyRequest` | Loses the game at once. |
 | `get_role() -> String` | `player`, `spectator`, `invited`, or empty. |
-| `is_host() -> bool`, `is_my_turn() -> bool`, `current_turn() -> int` | From the last state read (turn is 0 outside `playing`). |
+| `is_host() -> bool`, `is_my_turn() -> bool`, `current_turn() -> int` | From the last state read: whether the player is among those `waiting` to move, and the first of them (0 outside `playing`). |
 
 Signals: `state_changed(state)`, `private_changed(view)`.
 
