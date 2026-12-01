@@ -209,7 +209,7 @@ sealed bid or a hidden choice, revealed later.
 | `{op: "shuffle", pile}` | Puts a pile in a new random order. | `not_found` |
 | `{op: "put", pile, items}` | Adds new items to the top of a `writable` pile: the caller's own, or a public one. | `forbidden`, `limit` |
 | `{op: "reveal", pile, items?}` | Shows items of the caller's own pile (all of it without `items`) to everyone, in the move's `revealed: [{player, pile, items}]`. | `forbidden`, `not_found` |
-| `{op: "roll", dice, sides, to?}` | Throws 1 to 100 dice of 2 to 1,000 sides. The numbers go in the move's `rolls`, or into the pile `to` (into the caller's own hand: a hidden roll). | `bad_request` |
+| `{op: "roll", dice, sides, to?}` | Throws 1 to 100 dice of 2 to 1,000 sides. The numbers go in the move's `rolls`, or into the pile `to`: the caller's own (`hand`: a hidden roll), or any pile by its full name (`cup:17`: hidden dice rolled for another player, which the roller cannot read). | `bad_request`, `not_found`, `limit` |
 | `{op: "add", counter, amount}` | Adds `amount` (less than 0 takes away) to any counter. | `insufficient` (below its `min`) |
 | `{op: "transfer", from, to, amount}` | Moves `amount` (more than 0) from one counter to another. | `insufficient` |
 

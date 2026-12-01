@@ -218,9 +218,33 @@ await room.refresh().completed
 var dice: Array = room.get_state().moves[-1].rolls[0]
 ```
 
-`roll` takes 1 to 100 dice of 2 to 1,000 sides. With `"to": "hand"` the numbers go into the
-caller's own pile instead (a hidden roll, as in liar's dice). Shuffles and draws from secret
-piles use the same random source.
+`roll` takes 1 to 100 dice of 2 to 1,000 sides. With `"to"` the numbers go into a pile instead
+of `rolls`: `"hand"` is the caller's own (a hidden roll), and a full name such as `"cup:17"` is
+another player's, which the roller cannot read. Shuffles and draws from secret piles use the
+same random source.
+
+Liar's dice, with one move per round start (config: `cup` owner per player, `shown` public per
+player, `spent` secret):
+
+```gdscript
+# The round's starter fills every cup: its numbers come from the hub, and only each cup's owner
+# sees them (private_changed). Last round's dice go to `spent` first.
+var ops := []
+for id in players_in_round:
+	for pile in ["cup:%d" % id, "shown:%d" % id]:
+		ops.append({"op": "move", "from": pile, "count": sizes[pile], "to": "spent"})
+	ops.append({"op": "roll", "dice": dice_left[id], "sides": 6, "to": "cup:%d" % id})
+await room.act({"move": "deal", "ops": ops}).completed
+# Bids are ordinary moves. A challenge shows every cup: each moves to its owner's public pile.
+var show := []
+for id in players_in_round:
+	show.append({"op": "move", "from": "cup:%d" % id, "count": sizes["cup:%d" % id], "to": "shown:%d" % id})
+await room.act({"move": "challenge", "ops": show}).completed
+# Everyone reads the dice in state.piles["shown:<id>"].
+```
+
+`sizes` is `state.pile_sizes`. A move's ops are not in the log: clients see their
+effects (pile sizes, public piles), not the ops themselves.
 
 ## Ending a game
 
@@ -309,6 +333,7 @@ func _on_matched(room_key: String) -> void:
 |---|---|
 | Chess, checkers, go | `max_players: 2`; `state` holds the board; no piles. |
 | Ludo, backgammon | Two moves a turn: `roll` with `next` = the mover, then the move using the numbers. |
+| Liar's dice | owner `cup` and public `shown` per player; the round's starter rolls into every `cup:<id>`; a challenge moves each cup to its `shown:<id>` (see Randomness). |
 | Rummy, crazy eights, Uno | secret `deck`, owner `hand` per player, public `discard`. |
 | Poker | secret `deck`, owner `hand`, `gold` counters, public `pot`; `reveal` at showdown. |
 | Catan-like | public board in `state`; `roll` each turn; owner resource counters (`wood`, `brick`...); `transfer` for trades and robber steals. |

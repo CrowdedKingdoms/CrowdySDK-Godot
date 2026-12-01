@@ -151,8 +151,9 @@ pub enum Op {
         pile: String,
         items: Option<Vec<Value>>,
     },
-    /// Throws `dice` dice of `sides` sides. The numbers are public, or go into the pile `to`
-    /// (into the caller's own hand: a hidden roll).
+    /// Throws `dice` dice of `sides` sides. The numbers are public, or go into the pile `to`:
+    /// the caller's own hand (a hidden roll), or any pile by its full name (`cup:17`: hidden
+    /// dice rolled for another player).
     Roll {
         dice: u32,
         sides: u32,
@@ -300,6 +301,8 @@ impl Hidden {
                     (None, Some(items)) => self.take_items(&from, items, caller)?,
                     _ => return Err(bad("a move takes either `count` or `items`")),
                 };
+                let source = &self.piles[&from];
+                effects.touch(source.visibility, source.owner);
                 let target = self.piles.get_mut(&to).expect("named above");
                 if target.items.len() + moved.len() > ITEMS_MAX {
                     return Err(kit::error(
@@ -874,6 +877,39 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn one_player_rolls_hidden_dice_for_everyone() {
+        // Liar's Dice: the round's starter fills each cup; only its owner sees the dice.
+        let mut t = table();
+        let roll = |to: &str, dice| Op::Roll {
+            dice,
+            sides: 6,
+            to: Some(to.into()),
+        };
+        let fx = t
+            .apply(1, &[roll("hand:1", 5), roll("hand:2", 4)], &mut rng())
+            .unwrap();
+        assert!(fx.rolls.is_empty(), "nothing public");
+        assert_eq!(fx.touched, BTreeSet::from([1, 2]));
+        assert!(!t.private_view(1).piles.contains_key("hand:2"));
+        assert_eq!(t.private_view(2).piles["hand:2"].len(), 4);
+
+        // A challenge shows every cup: player 2 moves each into the public discard.
+        let dice = t.piles["hand:1"].items.clone();
+        let show = |from: &str, count| Op::Move {
+            from: from.into(),
+            to: "discard".into(),
+            count: Some(count),
+            items: None,
+            top: true,
+        };
+        let fx = t
+            .apply(2, &[show("hand:1", 5), show("hand:2", 4)], &mut rng())
+            .unwrap();
+        assert_eq!(t.piles["discard"].items[..5], dice[..]);
+        assert!(fx.touched.contains(&1), "1's cup emptied: their view changed");
     }
 
     #[test]
