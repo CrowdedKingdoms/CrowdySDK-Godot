@@ -123,12 +123,13 @@ once the session has expired.
   player out: treat them as typing mistakes, not as an expired session. A forgotten password goes
   through `request_password_reset(email)` and the emailed page.
 - **Sessions.** `sign_out()` ends this device's session; `sign_out_everywhere()` ends all of
-  them, for a player who thinks someone else has their account. Running game sessions stop with
-  them: call `Crowdy.session.stop()` after either.
+  them, for a player who thinks someone else has their account. The app tokens minted from them
+  end too: call `Crowdy.kit.stop()`, `Crowdy.safety.stop()` and `Crowdy.session.stop()` after
+  either.
 - **Deleting the account.** `delete_account()` closes the account at once and erases its player
   data within minutes: the profile, sign-ins, hubs' data, contacts and blocks, memberships.
   Purchases, billing and legal records stay, and world edits stay under an anonymous id. It cannot
-  be undone: ask the player to confirm, and stop the session afterwards.
+  be undone: ask the player to confirm, and stop the kit, safety and session afterwards.
 
 ```gdscript
 func _on_rename_pressed() -> void:
