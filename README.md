@@ -7,6 +7,7 @@ on the CrowdyCPP C++ SDK.
 addons/crowdy_sdk/   The SDK. This folder is all a game needs.
 native/              C++ source of the addon's library, its dependencies and build script.
 tests/               Smoke test and GdUnit4 tests of the SDK.
+docs/                Specs beyond the SDK API: the hubs its rating and room classes call.
 demos/               Example games built on the SDK (moving to their own repository later).
 project.godot        Opens this repository in Godot, to run the demos and tests.
 ```

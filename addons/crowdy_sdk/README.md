@@ -88,7 +88,7 @@ Record acceptance only after the player accepted the documents in your UI.
 |---|---|
 | `identity: CrowdyIdentity` | The player's account. |
 | `session: CrowdyGameSession` | The realtime session; lives as long as the game, so connected signals survive restarts of the session. |
-| `kit: CrowdyKit` | The Game Kit: matchmaking queues and game sessions. Started by `start_session()`. |
+| `kit: CrowdyKit` | The Game Kit: matchmaking, game sessions, ratings, rooms, and any hub of the app. Started by `start_session()`. |
 | `start_session(config: CrowdySessionConfig = null, app_id := "") -> CrowdyResult` | Mints an app token, starts `session`, then `kit`. A coroutine: `await` it. |
 
 ### `CrowdyIdentity`
@@ -210,10 +210,15 @@ the first call.
 | Method | Description |
 |---|---|
 | `start(session) -> Error` | Starts on a started `CrowdyGameSession`; `ERR_UNCONFIGURED` otherwise. Restarting stops the previous kit first. |
-| `stop()` | Fails open requests with `NOT_STARTED` and ends every watch. Queues and sessions handed out stay, and work again after the next `start()`. |
+| `stop()` | Fails open requests with `NOT_STARTED` and ends every watch. Objects handed out stay, and work again after the next `start()` (watch them again). |
 | `is_started() -> bool` | |
 | `queue(name) -> CrowdyMatchQueue` | The matchmaking queue `name` (`ranked`, `casual`, ...). One object per name, kept across restarts. |
 | `session(key) -> CrowdyKitSession` | The game session `key`, usually the one `CrowdyMatchQueue.matched` gave. One object per key. |
+| `ratings(pool) -> CrowdyRatings` | The Elo ratings of `pool`, usually a queue's name (`chess:ranked`). One object per pool. |
+| `rooms(directory := "main") -> CrowdyRoomDirectory` | Creates, lists and finds rooms, and holds the player's invites. One object per directory. |
+| `room(key) -> CrowdyRoom` | The room `key`: players, spectators, invites, turns and moves of one game. One object per key. |
+| `topic(node_type, key, topic) -> CrowdyHubTopic` | Mirrors a public topic of any hub, for the app's own hubs. One object per topic. |
+| `call_hub(node_type, key, method, args = null, action := false) -> CrowdyRequest` | Calls any hub's method with hub data. `action` adds an action id, so a call resent after a lost reply runs once (use it for anything that changes state). |
 | `get_player_id() -> int` | The signed-in player's id, as the hubs name players in `players`, `turn`, `host` and `winner`. |
 
 Results carry what the hub answered as `data`. A refusal's `error_code` is the hub's own code,
@@ -273,6 +278,105 @@ if joined.ok:
 
 `demos/kit_match/match.gd` in this repository plays a whole match.
 
+### Ratings and rooms
+
+`CrowdyRatings`, `CrowdyRoomDirectory` and `CrowdyRoom` call three hubs the app deploys: `rating`,
+`rooms` and `room`. They are not starter hubs: [docs/hubs.md](../../docs/hubs.md) is the contract
+they implement, what each call takes and answers. Until they are deployed every call fails with
+`NOT_FOUND`.
+
+They are game-agnostic, so one app (and one set of hubs) can host many games: every room names
+its `game` (`"chess"`, `"ludo"`), and rating pools and queues are named `<game>:<mode>`
+(`chess:ranked`). The hubs keep who plays, whose turn it is and the moves; the game's own rules
+run in the game, which checks every move it receives (or in a hub written for that game).
+
+**Ranked matchmaking.** Join a `CrowdyMatchQueue` as before. With the rating hubs deployed, the
+matchmaker takes each player's rating from the `rating` hub and ignores the one sent with
+`join()`, the proposal's place carries each player's `ratings`, and `matched` gives a room key
+(open it with `room(key)`). Players never set ratings: the `room` hub reports the result, and the
+`rating` hub moves both sides' ratings (Elo).
+
+#### `CrowdyRatings`
+
+| Method | Description |
+|---|---|
+| `me() -> CrowdyRequest` | The player's own entry: `{player, rating, games, wins, losses, draws, rank, provisional}`. A player with no games yet gets the pool's starting rating. |
+| `lookup(players: PackedInt64Array) -> CrowdyRequest` | Entries of 1 to 100 players, in order: to show opponents' ratings. |
+| `top(limit := 10, offset := 0) -> CrowdyRequest` | A page of the ranking (limit 1 to 100), best first. |
+| `around(radius := 5) -> CrowdyRequest` | The entries ranked within `radius` (0 to 50) of the player. |
+| `history(limit := 20) -> CrowdyRequest` | The player's last rated games: `{room, at, before, after, result, opponents}`. |
+| `watch() -> CrowdyRequest`, `unwatch()`, `get_board() -> Dictionary` | Mirrors the public `board` topic: `{top, entries}`. |
+
+Signal: `board_changed(board)`.
+
+#### `CrowdyRoomDirectory`
+
+| Method | Description |
+|---|---|
+| `create(options: Dictionary) -> CrowdyRequest` | Creates a room; the caller is its host and first player. `options`: `game` (required), `name`, `visibility` (`public` or `private`, default `public`), `max_players`, `min_players`, `spectators` (`anyone`, `invited`, `none`), `ranked` (a rating pool, or absent), `config` (the game's own). Answers `{key, code}`. |
+| `list(filter := {}) -> CrowdyRequest` | Public rooms: `filter` takes `game`, `phase` (`lobby`, `playing`), `open` (has a free seat), `limit`, `after` (the last key of the previous page). Answers `{rooms, next}`. |
+| `find(code: String) -> CrowdyRequest` | The room an invite code names (case does not matter): `{key, game, visibility}`. Refusal: `not_found`. |
+| `decline(room: String) -> CrowdyRequest` | Declines an invite. |
+| `watch() -> CrowdyRequest`, `get_rooms() -> Array` | Mirrors the public listing (`rooms` topic). Private rooms are never listed. |
+| `watch_invites() -> CrowdyRequest`, `get_invites() -> Array` | The player's own invites, `{room, game, name, from, role, at}` (`role` is `player` or `spectator`), read again whenever the hub says they changed. |
+| `unwatch()` | Stops both. |
+
+Signals: `rooms_changed(rooms)`, `invites_changed(invites)`.
+
+#### `CrowdyRoom`
+
+A room goes from `lobby` to `playing` to `finished`. Its state is
+`{key, game, name, visibility, code, host, phase, players, spectators, invited, ready, turn,
+config, moves, state, result}`; `invited` is a list of `{player, role}`, `state` is the game's own
+data (whatever the last move set), and `code` is shown to members only. The hub reads the room
+for each caller and tells members and invited players when it changed, so a private room's
+state never reaches anyone else.
+
+| Method | Description |
+|---|---|
+| `watch() -> CrowdyRequest`, `unwatch()`, `refresh() -> CrowdyRequest` | Reads the room and reads it again on every change; `state_changed` fires each time. Refusal: `forbidden` (a private room you are not in or invited to). |
+| `get_state() -> Dictionary` | The last state read; empty before `watch()`. |
+| `join(code := "") -> CrowdyRequest` | Takes a seat. A private room needs an invite or its code. Refusals: `forbidden`, `full`, `started`, `reserved` (a ranked match's room). |
+| `spectate(code := "") -> CrowdyRequest` | Watches without a seat, when the room's `spectators` allows it, or with a spectator invite. Refusals: `forbidden`, `full`. |
+| `leave() -> CrowdyRequest` | Leaves the seat or stops spectating. Leaving a game in play resigns it. |
+| `invite(player, as_spectator := false) -> CrowdyRequest` | The host invites a player to play or to watch; the invitee sees it in `CrowdyRoomDirectory.get_invites()`. Refusals: `forbidden`, `full`. |
+| `uninvite(player)`, `kick(player) -> CrowdyRequest` | The host withdraws an invite or removes a player or spectator. |
+| `configure(config: Dictionary) -> CrowdyRequest` | The host, in the lobby: `name`, `visibility`, `max_players`, `spectators`, `config`. |
+| `ready(ready := true)`, `start_game() -> CrowdyRequest` | As in `CrowdyKitSession`: everyone ready, then the host starts. |
+| `act(action: Dictionary) -> CrowdyRequest` | Plays a move in turn: `{move, state, next}` by convention (the move, the game state after it, and who plays next; without `next` the turn passes round the seats). Refusals: `not_your_turn`, `finished`. |
+| `report_result(result: Dictionary) -> CrowdyRequest` | Ends the game: `{winner: id}`, `{draw: true}` or `{ranking: [ids]}`. The result stands once every player reported the same one; reports that differ leave the game `disputed` and unrated. |
+| `resign() -> CrowdyRequest` | Loses the game at once. |
+| `get_role() -> String` | `player`, `spectator`, `invited`, or empty. |
+| `is_host() -> bool`, `is_my_turn() -> bool`, `current_turn() -> int` | From the last state read (turn is 0 outside `playing`). |
+
+Signal: `state_changed(state)`.
+
+```gdscript
+# Host a private chess room and invite a friend to play and another to watch.
+var created: CrowdyResult = await Crowdy.kit.rooms().create(
+		{"game": "chess", "visibility": "private", "max_players": 2, "spectators": "invited"}).completed
+var room := Crowdy.kit.room(created.data.key)
+room.state_changed.connect(_show_room)
+await room.watch().completed
+await room.invite(friend_id).completed
+await room.invite(viewer_id, true).completed
+
+# The friend, elsewhere: accept from the invite list.
+var directory := Crowdy.kit.rooms()
+directory.invites_changed.connect(func(invites: Array) -> void: _show_invites(invites))
+await directory.watch_invites().completed
+# ... on "Accept": await Crowdy.kit.room(invite.room).join().completed (or spectate()).
+```
+
+#### `CrowdyHubTopic`
+
+| Method | Description |
+|---|---|
+| `watch()`, `resync() -> CrowdyRequest`, `unwatch()` | Subscribes and takes a snapshot; `resync()` takes a fresh one. |
+| `get_state() -> Dictionary`, `is_watching() -> bool` | The last snapshot's body. |
+
+Signals: `state_changed(state)`, `event_received(event)` (the topic's `event` messages).
+
 ## Not wrapped yet
 
 CrowdyCPP has more than this extension exposes: the voxel grid store (`ChunkStore`: dense
@@ -281,13 +385,16 @@ CrowdyCPP has more than this extension exposes: the voxel grid store (`ChunkStor
 team management, and social sign-in. Each fits as another class beside `CrowdyIdentity` and
 `CrowdyGameSession`.
 
-Of the Game Kit, only matchmaking and game sessions are wrapped. Not yet:
+Of the Game Kit, matchmaking, game sessions, ratings and rooms have classes; any other hub
+(starter or the app's own) is reached with `CrowdyKit.call_hub()` and `CrowdyKit.topic()`.
+Not wrapped yet:
 
 - The developer paths: deploying the app's hubs (`topology()`), connecting as a developer, and
   the admin endpoints (`MatchQueue::configure`, liveops `schedule`).
 - A party member confirming a party (`MatchJoin::leader`), and a queue's public counts
   (`MatchQueue::counts()`, the `queue` topic).
-- The other modules: the world and liveops, NPC areas and pets, leaderboards, card tables,
+- Private state of other hubs (a hand of cards: `PrivateState`), except a room's and invites.
+- Typed classes for the other modules: the world and liveops, NPC areas and pets, leaderboards, card tables,
   tactics, encounters, minigames, instances, arenas, racing, territory, the economy (player,
   inventory, wallet, progression, achievements, quests, crafting, loot, production, markets,
   shops, trades), social (parties, guilds, chat), spectate, emotes and shard keys.
