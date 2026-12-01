@@ -143,6 +143,8 @@ func _on_rename_pressed() -> void:
 
 ## API
 
+Every native class below is also documented in the editor's help (F1).
+
 ### `Crowdy` (autoload)
 
 | Member | Description |

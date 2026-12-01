@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CrowdySafety" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The player's safety controls in the app being played.
+	</brief_description>
+	<description>
+		Who hears and sees the player, their contacts and blocks, a parent's consent to voice or video, and reports to the app's moderators. The realtime servers enforce all of it, so the game only offers the controls and shows the state. [code]Crowdy.safety[/code] is one.
+		The calls use the game session's app token: every call before [method start] fails with [code]NOT_STARTED[/code]. Players are named by their platform user id.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="accept_contact">
+			<return type="CrowdyRequest" />
+			<param index="0" name="player" type="int" />
+			<description>
+				Accepts [param player]'s contact request. Refusal: [code]NOT_FOUND[/code] when they did not ask.
+			</description>
+		</method>
+		<method name="block_player">
+			<return type="CrowdyRequest" />
+			<param index="0" name="player" type="int" />
+			<description>
+				Blocks [param player]: nothing passes between the two either way, and any contact between them ends. The blocked player is not told. [code]data[/code]: [code]{player, created_at}[/code].
+			</description>
+		</method>
+		<method name="fetch_blocks">
+			<return type="CrowdyRequest" />
+			<description>
+				The blocked players, newest first: an [Array] of [code]{player, created_at}[/code].
+			</description>
+		</method>
+		<method name="fetch_contact_requests">
+			<return type="CrowdyRequest" />
+			<description>
+				Requests waiting for an answer, incoming first: an [Array] of [code]{player, incoming, created_at}[/code].
+			</description>
+		</method>
+		<method name="fetch_contacts">
+			<return type="CrowdyRequest" />
+			<description>
+				The accepted contacts, newest first: an [Array] of [code]{player, accepted, created_at, accepted_at}[/code].
+			</description>
+		</method>
+		<method name="fetch_settings">
+			<return type="CrowdyRequest" />
+			<description>
+				The player's voice and video settings: [code]{is_minor, voice_send, voice_receive, video_send, video_receive, choices, voice_allowed, video_allowed, voice_consent, video_consent, updated_at}[/code]. The four scopes are what the servers enforce: the player's choice, capped by [code]voice_allowed[/code] and [code]video_allowed[/code].
+			</description>
+		</method>
+		<method name="is_started" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether [method start] succeeded and [method stop] has not been called since.
+			</description>
+		</method>
+		<method name="poll">
+			<return type="void" />
+			<description>
+				Delivers finished requests. Call once per frame on the main thread; the [code]Crowdy[/code] autoload already does.
+			</description>
+		</method>
+		<method name="remove_contact">
+			<return type="CrowdyRequest" />
+			<param index="0" name="player" type="int" />
+			<description>
+				Removes a contact, declines their request, or cancels the player's own. [code]data[/code]: [code]false[/code] when there was nothing to remove.
+			</description>
+		</method>
+		<method name="report_player">
+			<return type="CrowdyRequest" />
+			<param index="0" name="player" type="int" />
+			<param index="1" name="reason" type="int" enum="CrowdySafety.ReportReason" />
+			<param index="2" name="details" type="String" default="&quot;&quot;" />
+			<param index="3" name="occurred_at" type="String" default="&quot;&quot;" />
+			<param index="4" name="actor_id" type="String" default="&quot;&quot;" />
+			<description>
+				Reports [param player] to the app's moderators; they are not told. [param details] is the player's own words (at most 1000 characters), [param occurred_at] an ISO-8601 time within the past year (empty is now), [param actor_id] the reported player's actor when known. [code]data[/code]: [code]{report_id, filed_at}[/code]. Refusal: [code]RATE_LIMITED[/code].
+			</description>
+		</method>
+		<method name="request_contact">
+			<return type="CrowdyRequest" />
+			<param index="0" name="player" type="int" />
+			<description>
+				Asks [param player] to be a contact, accepted at once when they had asked too. [code]data[/code]: [code]{player, accepted, created_at, accepted_at}[/code]. Refusals: [code]SOCIAL_LIMIT_REACHED[/code], [code]NOT_FOUND[/code].
+			</description>
+		</method>
+		<method name="request_parental_consent">
+			<return type="CrowdyRequest" />
+			<param index="0" name="medium" type="int" enum="CrowdySafety.Medium" />
+			<param index="1" name="parent_email" type="String" />
+			<description>
+				For a player under 18: emails [param parent_email] to consent to [param medium], which then opens up to [constant SCOPE_CONTACTS]. [code]data[/code]: [code]{status}[/code], a [enum ConsentStatus]. Refusals: [code]PARENTAL_CONSENT_UNAVAILABLE[/code], [code]RATE_LIMITED[/code].
+			</description>
+		</method>
+		<method name="set_settings">
+			<return type="CrowdyRequest" />
+			<param index="0" name="choices" type="Dictionary" />
+			<description>
+				Changes the player's choices: any of [code]voice_send[/code], [code]voice_receive[/code], [code]video_send[/code] and [code]video_receive[/code], each a [enum Scope]. A key left out keeps its choice. [code]data[/code]: the new settings, as [method fetch_settings].
+			</description>
+		</method>
+		<method name="start">
+			<return type="int" enum="Error" />
+			<param index="0" name="session" type="CrowdyGameSession" />
+			<description>
+				Starts on a started [param session], sharing its client and token. Returns [constant @GlobalScope.ERR_UNCONFIGURED] when the session is not started.
+			</description>
+		</method>
+		<method name="stop">
+			<return type="void" />
+			<description>
+				Stops; open requests fail with [code]NOT_STARTED[/code].
+			</description>
+		</method>
+		<method name="unblock_player">
+			<return type="CrowdyRequest" />
+			<param index="0" name="player" type="int" />
+			<description>
+				Lifts a block; a removed contact does not come back. [code]data[/code]: [code]false[/code] when there was no block.
+			</description>
+		</method>
+	</methods>
+	<constants>
+		<constant name="SCOPE_OFF" value="0" enum="Scope">
+			Nobody.
+		</constant>
+		<constant name="SCOPE_CONTACTS" value="1" enum="Scope">
+			The player's contacts only.
+		</constant>
+		<constant name="SCOPE_EVERYONE" value="2" enum="Scope">
+			Every player.
+		</constant>
+		<constant name="MEDIUM_VOICE" value="0" enum="Medium">
+			Voice chat.
+		</constant>
+		<constant name="MEDIUM_VIDEO" value="1" enum="Medium">
+			Video.
+		</constant>
+		<constant name="CONSENT_REQUESTED" value="0" enum="ConsentStatus">
+			The parent was emailed.
+		</constant>
+		<constant name="CONSENT_ALREADY_GRANTED" value="1" enum="ConsentStatus">
+			A parent already consented; no email was sent.
+		</constant>
+		<constant name="CONSENT_NOT_REQUIRED" value="2" enum="ConsentStatus">
+			The player needs no consent; no email was sent.
+		</constant>
+		<constant name="REASON_CHILD_SAFETY" value="0" enum="ReportReason">
+			Endangering a child.
+		</constant>
+		<constant name="REASON_HARASSMENT" value="1" enum="ReportReason">
+			Harassment or bullying.
+		</constant>
+		<constant name="REASON_SEXUAL_CONTENT" value="2" enum="ReportReason">
+			Sexual content.
+		</constant>
+		<constant name="REASON_HATE" value="3" enum="ReportReason">
+			Hate speech.
+		</constant>
+		<constant name="REASON_SELF_HARM" value="4" enum="ReportReason">
+			Self-harm.
+		</constant>
+		<constant name="REASON_CHEATING" value="5" enum="ReportReason">
+			Cheating.
+		</constant>
+		<constant name="REASON_OTHER" value="6" enum="ReportReason">
+			Anything else; describe it in [code]details[/code].
+		</constant>
+	</constants>
+</class>

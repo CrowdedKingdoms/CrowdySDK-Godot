@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CrowdyLeaderboard" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		One board of the [code]leaderboard[/code] starter hub.
+	</brief_description>
+	<description>
+		Returned by [method CrowdyKit.leaderboard]. Scores are ranked best first, in seasons the board's schedule rolls. Players only read boards: scores are submitted by the app's hubs, so a client cannot post one it made up.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="around">
+			<return type="CrowdyRequest" />
+			<param index="0" name="radius" type="int" default="5" />
+			<param index="1" name="player" type="int" default="0" />
+			<description>
+				The entries ranked within [param radius] of [param player], or of the player themself when 0: an [Array] of [code]{rank, player, score}[/code].
+			</description>
+		</method>
+		<method name="get_board" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				The last board seen: [code]{season, season_started, entries, top}[/code]. Empty before [method watch].
+			</description>
+		</method>
+		<method name="get_name" qualifiers="const">
+			<return type="String" />
+			<description>
+				The board's name.
+			</description>
+		</method>
+		<method name="me">
+			<return type="CrowdyRequest" />
+			<description>
+				The player's own [code]{rank, player, score}[/code], or [code]null[/code] without a score this season.
+			</description>
+		</method>
+		<method name="season">
+			<return type="CrowdyRequest" />
+			<description>
+				[code]{season, started, entries, last}[/code]: the season's number, its start in Unix milliseconds, how many players have a score, and the previous season's result.
+			</description>
+		</method>
+		<method name="top">
+			<return type="CrowdyRequest" />
+			<param index="0" name="limit" type="int" default="0" />
+			<param index="1" name="offset" type="int" default="0" />
+			<description>
+				A page of the board from [param offset], best first: an [Array] of [code]{rank, player, score}[/code]. A [param limit] of 0 is the board's top size.
+			</description>
+		</method>
+		<method name="unwatch">
+			<return type="void" />
+			<description>
+				Stops mirroring the board.
+			</description>
+		</method>
+		<method name="watch">
+			<return type="CrowdyRequest" />
+			<description>
+				Mirrors the board's public [code]board[/code] topic; [signal board_changed] fires with every change.
+			</description>
+		</method>
+	</methods>
+	<signals>
+		<signal name="board_changed">
+			<param index="0" name="board" type="Dictionary" />
+			<description>
+				Emitted with the new board, as [method get_board], on every change while watched.
+			</description>
+		</signal>
+	</signals>
+</class>

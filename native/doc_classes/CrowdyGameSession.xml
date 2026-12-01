@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CrowdyGameSession" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The player's realtime presence in an app's world.
+	</brief_description>
+	<description>
+		Connects to a realtime server with an app token, replicates the local actor's state, tracks every remote actor in range, and carries events, messages, proximity text and voice, and voxel edits (the world's stored state). [code]Crowdy.session[/code] is one.
+		The object can be started and stopped many times; connected signals stay connected. Every signal is emitted from [method poll].
+		Send methods return [constant @GlobalScope.OK], [constant @GlobalScope.ERR_UNCONFIGURED] before the session has started, or [constant @GlobalScope.ERR_BUSY] while [method reconnect] runs. A send the server refuses later arrives as [signal send_rejected].
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="end_voice">
+			<return type="int" enum="Error" />
+			<description>
+				Ends what the player is saying: sends the rest held by [method send_voice].
+			</description>
+		</method>
+		<method name="fetch_voxels">
+			<return type="CrowdyRequest" />
+			<param index="0" name="low_chunk" type="Vector3i" />
+			<param index="1" name="high_chunk" type="Vector3i" />
+			<description>
+				Reads the stored voxel edits of every chunk in the box from [param low_chunk] to [param high_chunk], corners included, at most 17 × 17 × 17 chunks. [code]data[/code]: an [Array] of [code]{chunk, voxel, voxel_type, state, updated_at_ms, user_id}[/code].
+			</description>
+		</method>
+		<method name="get_actor_id" qualifiers="const">
+			<return type="String" />
+			<description>
+				The local actor's id, 32 hexadecimal characters.
+			</description>
+		</method>
+		<method name="get_host_user_id" qualifiers="const">
+			<return type="String" />
+			<description>
+				The host's platform user id; empty when unknown. Needs [code]host_tracking[/code] in the config.
+			</description>
+		</method>
+		<method name="get_remote_actors" qualifiers="const">
+			<return type="Array" />
+			<description>
+				Every remote actor in range, as [code]{actor_id, chunk, state, server_time_ms}[/code]. For a scene loaded after the actors joined.
+			</description>
+		</method>
+		<method name="get_state" qualifiers="const">
+			<return type="int" enum="CrowdyGameSession.State" />
+			<description>
+				The connection state.
+			</description>
+		</method>
+		<method name="get_stats" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Local traffic counters for a debug overlay, not billing figures: [code]{messages_sent, messages_received, bytes_sent, bytes_received, sends_deferred, sends_failed, reconnects, remote_actors}[/code].
+			</description>
+		</method>
+		<method name="has_joined" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the local actor has joined since the session started.
+			</description>
+		</method>
+		<method name="is_host" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether this player is the session's host. Needs [code]host_tracking[/code] in the config.
+			</description>
+		</method>
+		<method name="join">
+			<return type="int" enum="Error" />
+			<param index="0" name="chunk" type="Vector3i" />
+			<param index="1" name="state" type="PackedByteArray" />
+			<description>
+				Makes the local actor appear in [param chunk] with [param state] (at most 256 bytes).
+			</description>
+		</method>
+		<method name="move_to_chunk">
+			<return type="int" enum="Error" />
+			<param index="0" name="chunk" type="Vector3i" />
+			<description>
+				Moves the local actor to [param chunk]. Call it every frame: it sends only when the chunk changes. Returns [constant @GlobalScope.ERR_UNCONFIGURED] before [method join].
+			</description>
+		</method>
+		<method name="poll">
+			<return type="void" />
+			<description>
+				Sends and receives, and emits this object's signals. Call once per frame on the main thread; the [code]Crowdy[/code] autoload already does.
+			</description>
+		</method>
+		<method name="reconnect">
+			<return type="CrowdyRequest" />
+			<description>
+				Connects again after [constant STATE_INACTIVE] or [constant STATE_FAILED]. Call it on the player's next input.
+			</description>
+		</method>
+		<method name="send_channel_message">
+			<return type="int" enum="Error" />
+			<param index="0" name="channel_id" type="int" />
+			<param index="1" name="payload" type="PackedByteArray" />
+			<description>
+				Sends [param payload] to a channel the player is a member of.
+			</description>
+		</method>
+		<method name="send_direct_message">
+			<return type="int" enum="Error" />
+			<param index="0" name="actor_id" type="String" />
+			<param index="1" name="chunk" type="Vector3i" />
+			<param index="2" name="payload" type="PackedByteArray" />
+			<description>
+				Sends [param payload] to one actor in [param chunk]. The receiver is not told the sender: put it in the payload.
+			</description>
+		</method>
+		<method name="send_event">
+			<return type="int" enum="Error" />
+			<param index="0" name="event_type" type="int" />
+			<param index="1" name="payload" type="PackedByteArray" default="PackedByteArray()" />
+			<description>
+				Sends a typed event (0 to 65535) with [param payload] to nearby actors: game commands, emotes. The sender gets no [signal event_received] for it.
+			</description>
+		</method>
+		<method name="send_text">
+			<return type="int" enum="Error" />
+			<param index="0" name="text" type="String" />
+			<description>
+				Proximity text chat to the actors within the session's [code]distance[/code]. The sender's own message does not come back. Needs the app's [code]use_text_chat[/code] permission.
+			</description>
+		</method>
+		<method name="send_voice">
+			<return type="int" enum="Error" />
+			<param index="0" name="samples" type="PackedVector2Array" />
+			<param index="1" name="mix_rate" type="float" />
+			<description>
+				Sends microphone audio for proximity voice: stereo frames at [param mix_rate], any amount, as [method AudioEffectCapture.get_buffer] returns them. Call [method end_voice] when the player stops talking. Returns [constant @GlobalScope.ERR_UNAVAILABLE] when the SDK was built without voice.
+			</description>
+		</method>
+		<method name="send_voxel_update">
+			<return type="int" enum="Error" />
+			<param index="0" name="chunk" type="Vector3i" />
+			<param index="1" name="voxel" type="Vector3i" />
+			<param index="2" name="voxel_type" type="int" />
+			<param index="3" name="state" type="PackedByteArray" default="PackedByteArray()" />
+			<description>
+				Stores one voxel edit in [param chunk] and sends it to nearby actors. Positions and [param voxel_type] are -32768 to 32767, [param state] at most 1024 bytes; a newer edit at the same position replaces the older one.
+			</description>
+		</method>
+		<method name="set_actor_state">
+			<return type="void" />
+			<param index="0" name="state" type="PackedByteArray" />
+			<description>
+				Sets the local actor's state (at most 256 bytes). It is sent at the configured rate, and only when it changed; keyframes and heartbeats keep the actor present.
+			</description>
+		</method>
+		<method name="start">
+			<return type="CrowdyRequest" />
+			<param index="0" name="token" type="CrowdyAppToken" />
+			<param index="1" name="config" type="Dictionary" default="{}" />
+			<description>
+				Connects with [param token] from [method CrowdyIdentity.mint_app_token]. [param config] holds the session settings, as [code]CrowdySessionConfig.to_dictionary()[/code] returns them; an unknown key fails with [code]INVALID_ARGUMENT[/code]. Fails with [code]BUSY[/code] while started.
+			</description>
+		</method>
+		<method name="stop">
+			<return type="void" />
+			<description>
+				Leaves the world. Emits [signal actor_left] for every remote actor, then [signal state_changed] with [constant STATE_STOPPED].
+			</description>
+		</method>
+	</methods>
+	<signals>
+		<signal name="actor_joined">
+			<param index="0" name="actor_id" type="String" />
+			<param index="1" name="chunk" type="Vector3i" />
+			<param index="2" name="state" type="PackedByteArray" />
+			<description>
+				Emitted when a remote actor comes into range. [signal actor_updated] follows.
+			</description>
+		</signal>
+		<signal name="actor_left">
+			<param index="0" name="actor_id" type="String" />
+			<description>
+				Emitted when a remote actor leaves range or goes stale.
+			</description>
+		</signal>
+		<signal name="actor_updated">
+			<param index="0" name="actor_id" type="String" />
+			<param index="1" name="chunk" type="Vector3i" />
+			<param index="2" name="state" type="PackedByteArray" />
+			<param index="3" name="server_time_ms" type="int" />
+			<description>
+				Emitted when a remote actor's state or chunk arrives. [param server_time_ms] is the server's time of the update.
+			</description>
+		</signal>
+		<signal name="channel_message_received">
+			<param index="0" name="channel_id" type="int" />
+			<param index="1" name="sender_id" type="String" />
+			<param index="2" name="payload" type="PackedByteArray" />
+			<description>
+				Emitted for a message sent to a channel the player is a member of.
+			</description>
+		</signal>
+		<signal name="direct_message_received">
+			<param index="0" name="payload" type="PackedByteArray" />
+			<description>
+				Emitted for a message sent to the local actor.
+			</description>
+		</signal>
+		<signal name="event_received">
+			<param index="0" name="event_type" type="int" />
+			<param index="1" name="sender_id" type="String" />
+			<param index="2" name="payload" type="PackedByteArray" />
+			<param index="3" name="from_server" type="bool" />
+			<description>
+				Emitted for an event from [method send_event], or from the server when [param from_server] is [code]true[/code].
+			</description>
+		</signal>
+		<signal name="host_changed">
+			<param index="0" name="host_user_id" type="String" />
+			<description>
+				Emitted when the host changes. Needs [code]host_tracking[/code] in the config.
+			</description>
+		</signal>
+		<signal name="send_rejected">
+			<param index="0" name="error_code" type="String" />
+			<param index="1" name="send_kind" type="String" />
+			<description>
+				Emitted when the server refused a send, such as [code]UNAUTHORIZED[/code] for text without the app's permission. [param send_kind] is [code]actor_update[/code], [code]event[/code], [code]text[/code], [code]voice[/code], [code]channel_message[/code], [code]direct_message[/code], [code]voxel_update[/code] or [code]unknown[/code].
+			</description>
+		</signal>
+		<signal name="state_changed">
+			<param index="0" name="state" type="int" enum="CrowdyGameSession.State" />
+			<description>
+				Emitted when the connection state changes. [param state] is a [enum State].
+			</description>
+		</signal>
+		<signal name="text_received">
+			<param index="0" name="sender_id" type="String" />
+			<param index="1" name="text" type="String" />
+			<description>
+				Emitted for proximity text another player sent.
+			</description>
+		</signal>
+		<signal name="voice_received">
+			<param index="0" name="sender_id" type="String" />
+			<param index="1" name="samples" type="PackedVector2Array" />
+			<description>
+				Emitted with every 20 ms of another player's voice, reordered and with lost frames concealed, as stereo frames at [constant VOICE_SAMPLE_RATE]. Push them into an [AudioStreamGenerator] of that mix rate.
+			</description>
+		</signal>
+		<signal name="voxel_updated">
+			<param index="0" name="chunk" type="Vector3i" />
+			<param index="1" name="voxel" type="Vector3i" />
+			<param index="2" name="voxel_type" type="int" />
+			<param index="3" name="state" type="PackedByteArray" />
+			<param index="4" name="sender_id" type="String" />
+			<description>
+				Emitted for each voxel edit near the local actor, the player's own included once the server accepted it.
+			</description>
+		</signal>
+	</signals>
+	<constants>
+		<constant name="STATE_STOPPED" value="0" enum="State">
+			Not started, or stopped.
+		</constant>
+		<constant name="STATE_CONNECTING" value="1" enum="State">
+			[method start] is connecting.
+		</constant>
+		<constant name="STATE_CONNECTED" value="2" enum="State">
+			Connected; the actor can join and send.
+		</constant>
+		<constant name="STATE_RECONNECTING" value="3" enum="State">
+			The connection dropped and the session is reconnecting on its own.
+		</constant>
+		<constant name="STATE_INACTIVE" value="4" enum="State">
+			The server released the session after the app's idle timeout. Call [method reconnect] on the player's next input.
+		</constant>
+		<constant name="STATE_FAILED" value="5" enum="State">
+			The connection failed and will not recover by itself. Call [method reconnect] or [method start].
+		</constant>
+		<constant name="VOICE_SAMPLE_RATE" value="48000">
+			The sample rate of [signal voice_received]'s samples, in Hz.
+		</constant>
+	</constants>
+</class>

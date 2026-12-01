@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CrowdyRoom" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		One room of the [code]room[/code] hub: the players, turns and moves of one game.
+	</brief_description>
+	<description>
+		Returned by [method CrowdyKit.room]. A room goes from [code]lobby[/code] to [code]playing[/code] to [code]finished[/code], and [code]closed[/code] once empty or idle. The hub keeps who plays, whose turn it is and the moves; the game's rules run in the game. Hidden information (hands, decks) lives in the room's piles and counters, which only their owners read. See [code]docs/turn-based-games.md[/code] in the SDK repository.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="act">
+			<return type="CrowdyRequest" />
+			<param index="0" name="action" type="Dictionary" />
+			<description>
+				Plays a move in turn: [code]{move, state, next, ops, private}[/code], being the move, the public game state after it, who plays next (a player id, or a list of ids who each move once in any order), pile and counter operations, and players' private data. Without [code]next[/code] the turn passes round the seats. Refusals: [code]not_your_turn[/code], [code]finished[/code], [code]bad_request[/code], and an operation's own ([code]empty[/code], [code]insufficient[/code]).
+			</description>
+		</method>
+		<method name="configure">
+			<return type="CrowdyRequest" />
+			<param index="0" name="config" type="Dictionary" />
+			<description>
+				The host, in the lobby, changes any of [code]name[/code], [code]visibility[/code], [code]max_players[/code], [code]spectators[/code] and [code]config[/code].
+			</description>
+		</method>
+		<method name="current_turn" qualifiers="const">
+			<return type="int" />
+			<description>
+				The first player waiting to move; 0 outside [code]playing[/code].
+			</description>
+		</method>
+		<method name="get_key" qualifiers="const">
+			<return type="String" />
+			<description>
+				The room's key.
+			</description>
+		</method>
+		<method name="get_private" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				The player's hidden view: [code]{piles, counters, data}[/code], per-player piles and counters by full name ([code]hand:&lt;id&gt;[/code]). Empty for spectators.
+			</description>
+		</method>
+		<method name="get_role" qualifiers="const">
+			<return type="String" />
+			<description>
+				[code]player[/code], [code]spectator[/code], [code]invited[/code], or empty.
+			</description>
+		</method>
+		<method name="get_state" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				The last state read: [code]{key, game, name, visibility, code, host, phase, players, spectators, invited, ready, turn, waiting, min_players, max_players, allow_spectators, config, moves, state, result, ranked, resigned}[/code]. [code]waiting[/code] lists the players who may move now, [code]state[/code] is the game's own data, and [code]code[/code] is shown to members only. Empty before [method watch].
+			</description>
+		</method>
+		<method name="invite">
+			<return type="CrowdyRequest" />
+			<param index="0" name="player" type="int" />
+			<param index="1" name="as_spectator" type="bool" default="false" />
+			<description>
+				The host invites [param player] to play, or to watch with [param as_spectator]. Refusals: [code]forbidden[/code], [code]full[/code].
+			</description>
+		</method>
+		<method name="is_host" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the player hosts the room, from the last state read.
+			</description>
+		</method>
+		<method name="is_my_turn" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the player is among those [code]waiting[/code] to move.
+			</description>
+		</method>
+		<method name="join">
+			<return type="CrowdyRequest" />
+			<param index="0" name="code" type="String" default="&quot;&quot;" />
+			<description>
+				Takes a seat. A private room needs an invite or its [param code]. Refusals: [code]forbidden[/code], [code]full[/code], [code]started[/code], [code]reserved[/code] (a ranked match's room).
+			</description>
+		</method>
+		<method name="kick">
+			<return type="CrowdyRequest" />
+			<param index="0" name="player" type="int" />
+			<description>
+				The host removes a player or spectator.
+			</description>
+		</method>
+		<method name="leave">
+			<return type="CrowdyRequest" />
+			<description>
+				Leaves the seat or stops spectating. Leaving a game in play resigns it.
+			</description>
+		</method>
+		<method name="ready">
+			<return type="CrowdyRequest" />
+			<param index="0" name="ready" type="bool" default="true" />
+			<description>
+				Marks the player ready, or not.
+			</description>
+		</method>
+		<method name="refresh">
+			<return type="CrowdyRequest" />
+			<description>
+				Reads the room again now.
+			</description>
+		</method>
+		<method name="report_result">
+			<return type="CrowdyRequest" />
+			<param index="0" name="result" type="Dictionary" />
+			<description>
+				Ends the game with [code]{winner: id}[/code], [code]{draw: true}[/code], [code]{ranking: [ids]}[/code] or [code]{winners: [ids]}[/code]. The result stands once every player reported the same one; different reports leave the game [code]disputed[/code] and unrated.
+			</description>
+		</method>
+		<method name="resign">
+			<return type="CrowdyRequest" />
+			<description>
+				Loses the game at once.
+			</description>
+		</method>
+		<method name="spectate">
+			<return type="CrowdyRequest" />
+			<param index="0" name="code" type="String" default="&quot;&quot;" />
+			<description>
+				Watches without a seat, when the room allows spectators or with a spectator invite. Refusals: [code]forbidden[/code], [code]full[/code].
+			</description>
+		</method>
+		<method name="start_game">
+			<return type="CrowdyRequest" />
+			<description>
+				The host starts the game once everyone is ready.
+			</description>
+		</method>
+		<method name="uninvite">
+			<return type="CrowdyRequest" />
+			<param index="0" name="player" type="int" />
+			<description>
+				The host withdraws an invite.
+			</description>
+		</method>
+		<method name="unwatch">
+			<return type="void" />
+			<description>
+				Stops reading the room.
+			</description>
+		</method>
+		<method name="watch">
+			<return type="CrowdyRequest" />
+			<description>
+				Reads the room, and again on every change; [signal state_changed] fires each time. Refusal: [code]forbidden[/code] (a private room the player is not in or invited to).
+			</description>
+		</method>
+	</methods>
+	<signals>
+		<signal name="private_changed">
+			<param index="0" name="view" type="Dictionary" />
+			<description>
+				Emitted with the player's new hidden view, as [method get_private].
+			</description>
+		</signal>
+		<signal name="state_changed">
+			<param index="0" name="state" type="Dictionary" />
+			<description>
+				Emitted with the new state, as [method get_state], each time the room is read.
+			</description>
+		</signal>
+	</signals>
+</class>

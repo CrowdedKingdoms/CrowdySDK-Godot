@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CrowdyHubTopic" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Mirrors one public topic of any hub.
+	</brief_description>
+	<description>
+		Returned by [method CrowdyKit.topic], for the app's own hubs. The topic is a snapshot topic: each message is the hub's whole public state.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_key" qualifiers="const">
+			<return type="String" />
+			<description>
+				The hub's key.
+			</description>
+		</method>
+		<method name="get_node_type" qualifiers="const">
+			<return type="String" />
+			<description>
+				The hub's node type.
+			</description>
+		</method>
+		<method name="get_state" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				The last snapshot's body. Empty before [method watch].
+			</description>
+		</method>
+		<method name="get_topic" qualifiers="const">
+			<return type="String" />
+			<description>
+				The topic's name.
+			</description>
+		</method>
+		<method name="is_watching" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether the topic is watched.
+			</description>
+		</method>
+		<method name="resync">
+			<return type="CrowdyRequest" />
+			<description>
+				Takes a fresh snapshot.
+			</description>
+		</method>
+		<method name="unwatch">
+			<return type="void" />
+			<description>
+				Unsubscribes.
+			</description>
+		</method>
+		<method name="watch">
+			<return type="CrowdyRequest" />
+			<description>
+				Subscribes and takes a snapshot; [signal state_changed] fires with every change.
+			</description>
+		</method>
+	</methods>
+	<signals>
+		<signal name="event_received">
+			<param index="0" name="event" type="Dictionary" />
+			<description>
+				Emitted for each of the topic's [code]event[/code] messages.
+			</description>
+		</signal>
+		<signal name="state_changed">
+			<param index="0" name="state" type="Dictionary" />
+			<description>
+				Emitted with the new state, as [method get_state].
+			</description>
+		</signal>
+	</signals>
+</class>

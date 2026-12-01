@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CrowdyMatchQueue" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		One matchmaking queue.
+	</brief_description>
+	<description>
+		Returned by [method CrowdyKit.queue] (casual matches into a [CrowdyKitSession]) and [method CrowdyKit.ranked_queue] (matches by rating into a ranked [CrowdyRoom]). The queue never publishes who waits, so a waiting player asks for their place with [method status] or [method watch].
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="accept">
+			<return type="CrowdyRequest" />
+			<description>
+				Accepts a proposed match. [signal matched] follows once every player accepted.
+			</description>
+		</method>
+		<method name="decline">
+			<return type="CrowdyRequest" />
+			<description>
+				Declines a proposed match; the other players go back in the queue.
+			</description>
+		</method>
+		<method name="get_name" qualifiers="const">
+			<return type="String" />
+			<description>
+				The queue's name, or the rating pool of a ranked queue.
+			</description>
+		</method>
+		<method name="get_place" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				The last place seen: [code]{state}[/code] with [code]state[/code] [code]idle[/code], [code]party[/code], [code]queued[/code], [code]proposed[/code] (a ranked queue adds each player's [code]ratings[/code]), or [code]matched[/code] with the [code]session[/code] key.
+			</description>
+		</method>
+		<method name="join">
+			<return type="CrowdyRequest" />
+			<param index="0" name="rating" type="int" default="0" />
+			<param index="1" name="party" type="PackedInt64Array" default="PackedInt64Array()" />
+			<description>
+				Joins the queue, or updates the player's [param rating], alone or as a party's leader with the others' player ids in [param party]. A ranked queue ignores [param rating] and uses the [code]rating[/code] hub's. Refusals: [code]conflict[/code] (a match to answer), [code]limit[/code], [code]forbidden[/code], [code]full[/code].
+			</description>
+		</method>
+		<method name="leave">
+			<return type="CrowdyRequest" />
+			<description>
+				Leaves the queue, a forming party, or a proposed match.
+			</description>
+		</method>
+		<method name="status">
+			<return type="CrowdyRequest" />
+			<description>
+				Asks for the player's place. [code]data[/code]: the place, as [method get_place].
+			</description>
+		</method>
+		<method name="unwatch">
+			<return type="void" />
+			<description>
+				Stops [method watch].
+			</description>
+		</method>
+		<method name="watch">
+			<return type="void" />
+			<param index="0" name="interval_ms" type="int" default="2000" />
+			<description>
+				Asks for the player's place every [param interval_ms] (at least 500) while they wait.
+			</description>
+		</method>
+	</methods>
+	<signals>
+		<signal name="matched">
+			<param index="0" name="session_key" type="String" />
+			<description>
+				Emitted once a match is made, with the key of its [CrowdyKitSession] (a [CrowdyRoom] for a ranked queue).
+			</description>
+		</signal>
+		<signal name="place_changed">
+			<param index="0" name="place" type="Dictionary" />
+			<description>
+				Emitted after every answer about the player's place.
+			</description>
+		</signal>
+	</signals>
+</class>

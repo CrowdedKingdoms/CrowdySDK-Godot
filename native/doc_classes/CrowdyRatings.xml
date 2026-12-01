@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CrowdyRatings" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The Elo ratings of one pool of the [code]rating[/code] hub.
+	</brief_description>
+	<description>
+		Returned by [method CrowdyKit.ratings]. Players never set ratings: the [code]room[/code] hub reports each rated game's result and the [code]rating[/code] hub moves the ratings. See [code]docs/hubs.md[/code] in the SDK repository.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="around">
+			<return type="CrowdyRequest" />
+			<param index="0" name="radius" type="int" default="5" />
+			<description>
+				The entries ranked within [param radius] (0 to 50) of the player.
+			</description>
+		</method>
+		<method name="get_board" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				The last board seen: [code]{top, entries}[/code]. Empty before [method watch].
+			</description>
+		</method>
+		<method name="get_pool" qualifiers="const">
+			<return type="String" />
+			<description>
+				The pool's name, [code]&lt;game&gt;:&lt;mode&gt;[/code].
+			</description>
+		</method>
+		<method name="history">
+			<return type="CrowdyRequest" />
+			<param index="0" name="limit" type="int" default="20" />
+			<description>
+				The player's last rated games: an [Array] of [code]{room, at, before, after, result, opponents}[/code].
+			</description>
+		</method>
+		<method name="lookup">
+			<return type="CrowdyRequest" />
+			<param index="0" name="players" type="PackedInt64Array" />
+			<description>
+				The entries of 1 to 100 [param players], in order.
+			</description>
+		</method>
+		<method name="me">
+			<return type="CrowdyRequest" />
+			<description>
+				The player's own entry: [code]{player, rating, games, wins, losses, draws, rank, provisional}[/code]. A player without games gets the pool's starting rating.
+			</description>
+		</method>
+		<method name="top">
+			<return type="CrowdyRequest" />
+			<param index="0" name="limit" type="int" default="10" />
+			<param index="1" name="offset" type="int" default="0" />
+			<description>
+				A page of the ranking, best first, [param limit] 1 to 100.
+			</description>
+		</method>
+		<method name="unwatch">
+			<return type="void" />
+			<description>
+				Stops mirroring the board.
+			</description>
+		</method>
+		<method name="watch">
+			<return type="CrowdyRequest" />
+			<description>
+				Mirrors the pool's public [code]board[/code] topic; [signal board_changed] fires with every change.
+			</description>
+		</method>
+	</methods>
+	<signals>
+		<signal name="board_changed">
+			<param index="0" name="board" type="Dictionary" />
+			<description>
+				Emitted with the new board, as [method get_board], on every change while watched.
+			</description>
+		</signal>
+	</signals>
+</class>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CrowdyResult" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The outcome of an asynchronous SDK call.
+	</brief_description>
+	<description>
+		Either [member ok] with [member data], or a failure with [member error_code] and [member error_message]. Immutable.
+		[member error_code] is a platform code in upper case ([code]EMAIL_CONFIRMATION_REQUIRED[/code], [code]UNAUTHENTICATED[/code]), a client-side one ([code]TIMEOUT[/code], [code]NOT_STARTED[/code], [code]INVALID_ARGUMENT[/code]), or a Game Kit hub's refusal in lower case, as the hub names it ([code]not_your_turn[/code], [code]full[/code]).
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="failure" qualifiers="static">
+			<return type="CrowdyResult" />
+			<param index="0" name="error_code" type="String" />
+			<param index="1" name="error_message" type="String" />
+			<description>
+				Creates a failed result. For scripts that return a [CrowdyResult] of their own, like [code]Crowdy.start_session()[/code].
+			</description>
+		</method>
+		<method name="success" qualifiers="static">
+			<return type="CrowdyResult" />
+			<param index="0" name="data" type="Variant" default="null" />
+			<description>
+				Creates a successful result carrying [param data].
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="data" type="Variant" setter="" getter="get_data">
+			What the call answered. Each method documents its shape; [code]null[/code] for calls that answer nothing and for failures.
+		</member>
+		<member name="error_code" type="String" setter="" getter="get_error_code">
+			Machine-readable reason for a failure; empty on success. Branch on this, not on [member error_message].
+		</member>
+		<member name="error_message" type="String" setter="" getter="get_error_message">
+			Human-readable reason for a failure, fit to show the player; empty on success.
+		</member>
+		<member name="ok" type="bool" setter="" getter="is_ok">
+			[code]true[/code] when the call succeeded.
+		</member>
+	</members>
+</class>

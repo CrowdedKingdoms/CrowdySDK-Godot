@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CrowdyRoomDirectory" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Creates, lists and finds rooms of the [code]rooms[/code] hub, and holds the player's invites.
+	</brief_description>
+	<description>
+		Returned by [method CrowdyKit.rooms]. Rooms are game-agnostic: each names its [code]game[/code], so one app hosts many games. See [code]docs/hubs.md[/code] in the SDK repository.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="create">
+			<return type="CrowdyRequest" />
+			<param index="0" name="options" type="Dictionary" />
+			<description>
+				Creates a room; the player becomes its host and first player. [param options]: [code]game[/code] (required), [code]name[/code], [code]visibility[/code] ([code]public[/code] or [code]private[/code]), [code]max_players[/code], [code]min_players[/code], [code]spectators[/code] ([code]anyone[/code], [code]invited[/code], [code]none[/code]), [code]ranked[/code] (a rating pool) and [code]config[/code] (the game's own). [code]data[/code]: [code]{key, code}[/code].
+			</description>
+		</method>
+		<method name="decline">
+			<return type="CrowdyRequest" />
+			<param index="0" name="room" type="String" />
+			<description>
+				Declines the invite to [param room].
+			</description>
+		</method>
+		<method name="find">
+			<return type="CrowdyRequest" />
+			<param index="0" name="code" type="String" />
+			<description>
+				The room an invite [param code] names, in any case: [code]{key, game, visibility}[/code]. Refusal: [code]not_found[/code].
+			</description>
+		</method>
+		<method name="find_player">
+			<return type="CrowdyRequest" />
+			<param index="0" name="gamertag" type="String" />
+			<param index="1" name="disambiguation" type="String" default="&quot;&quot;" />
+			<description>
+				Players to invite by their whole [param gamertag], in any case; [param disambiguation] narrows it down. [code]data[/code]: [code]{players: [{player, gamertag, disambiguation}]}[/code], at most 10. Only finds players whose game has called [method watch_invites].
+			</description>
+		</method>
+		<method name="get_directory" qualifiers="const">
+			<return type="String" />
+			<description>
+				The directory's name.
+			</description>
+		</method>
+		<method name="get_invites" qualifiers="const">
+			<return type="Array" />
+			<description>
+				The player's invites: [code]{room, game, name, from, role, at}[/code], [code]role[/code] being [code]player[/code] or [code]spectator[/code]. Empty before [method watch_invites].
+			</description>
+		</method>
+		<method name="get_rooms" qualifiers="const">
+			<return type="Array" />
+			<description>
+				The last public listing seen. Empty before [method watch].
+			</description>
+		</method>
+		<method name="list">
+			<return type="CrowdyRequest" />
+			<param index="0" name="filter" type="Dictionary" default="{}" />
+			<description>
+				A page of public rooms. [param filter] takes [code]game[/code], [code]phase[/code], [code]open[/code] (has a free seat), [code]limit[/code] and [code]after[/code] (the previous page's last key). [code]data[/code]: [code]{rooms, next}[/code].
+			</description>
+		</method>
+		<method name="unwatch">
+			<return type="void" />
+			<description>
+				Stops [method watch] and [method watch_invites].
+			</description>
+		</method>
+		<method name="watch">
+			<return type="CrowdyRequest" />
+			<description>
+				Mirrors the public room listing; [signal rooms_changed] fires with every change. Private rooms are never listed.
+			</description>
+		</method>
+		<method name="watch_invites">
+			<return type="CrowdyRequest" />
+			<description>
+				Reads the player's invites, and again whenever they change; [signal invites_changed] fires each time. Also lists the player under their gamertag for [method find_player].
+			</description>
+		</method>
+	</methods>
+	<signals>
+		<signal name="invites_changed">
+			<param index="0" name="invites" type="Array" />
+			<description>
+				Emitted with the player's invites, as [method get_invites].
+			</description>
+		</signal>
+		<signal name="rooms_changed">
+			<param index="0" name="rooms" type="Array" />
+			<description>
+				Emitted with the new listing, as [method get_rooms].
+			</description>
+		</signal>
+	</signals>
+</class>

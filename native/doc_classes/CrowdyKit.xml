@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CrowdyKit" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The Game Kit: matchmaking, game sessions, ratings, rooms and any hub of the app.
+	</brief_description>
+	<description>
+		Calls the app's hubs on the platform's compute over the game session's client and token, on one hub connection shared by every object it hands out. [code]Crowdy.kit[/code] is one, started by [code]Crowdy.start_session()[/code].
+		The objects it hands out are one per name and stay valid across [method stop] and [method start]; watch them again after a restart. A hub's refusal arrives as a lowercase [member CrowdyResult.error_code] ([code]not_your_turn[/code]); a platform failure as uppercase ([code]UNAVAILABLE[/code], [code]NOT_FOUND[/code] for a hub the app has not deployed).
+		Hub data is plain values: [Dictionary] with [String] keys, [Array], [int], [float], [bool], [String] and [code]null[/code]. Anything else fails with [code]INVALID_ARGUMENT[/code] before it is sent.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="call_hub">
+			<return type="CrowdyRequest" />
+			<param index="0" name="node_type" type="String" />
+			<param index="1" name="key" type="String" />
+			<param index="2" name="method" type="String" />
+			<param index="3" name="args" type="Variant" default="null" />
+			<param index="4" name="action" type="bool" default="false" />
+			<description>
+				Calls [param method] on any hub with [param args] as hub data. [code]data[/code]: what the hub answered. Pass [param action] for anything that changes state: the call then carries an action id, so a call resent after a lost reply runs once.
+			</description>
+		</method>
+		<method name="get_player_id" qualifiers="const">
+			<return type="int" />
+			<description>
+				The signed-in player's platform user id, as hubs name players; 0 when not started.
+			</description>
+		</method>
+		<method name="is_started" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether [method start] succeeded and [method stop] has not been called since.
+			</description>
+		</method>
+		<method name="leaderboard">
+			<return type="CrowdyLeaderboard" />
+			<param index="0" name="name" type="String" />
+			<description>
+				The board [param name] of the [code]leaderboard[/code] starter hub ([code]weekly[/code]).
+			</description>
+		</method>
+		<method name="poll">
+			<return type="void" />
+			<description>
+				Delivers hub replies and updates to every object the kit handed out. Call once per frame on the main thread; the [code]Crowdy[/code] autoload already does.
+			</description>
+		</method>
+		<method name="queue">
+			<return type="CrowdyMatchQueue" />
+			<param index="0" name="name" type="String" />
+			<description>
+				The [code]matchmaker[/code] starter hub's queue [param name] ([code]casual[/code]), which hands out [CrowdyKitSession]s.
+			</description>
+		</method>
+		<method name="ranked_queue">
+			<return type="CrowdyMatchQueue" />
+			<param index="0" name="pool" type="String" />
+			<description>
+				The [code]ranked[/code] hub's queue for rating pool [param pool] ([code]chess:ranked[/code]): matches by rating and hands out ranked [CrowdyRoom]s. A pool named [code]...-&lt;n&gt;p[/code] matches [code]n[/code] players, otherwise 2.
+			</description>
+		</method>
+		<method name="ratings">
+			<return type="CrowdyRatings" />
+			<param index="0" name="pool" type="String" />
+			<description>
+				The Elo ratings of [param pool] in the [code]rating[/code] hub.
+			</description>
+		</method>
+		<method name="room">
+			<return type="CrowdyRoom" />
+			<param index="0" name="key" type="String" />
+			<description>
+				The room [param key] of the [code]room[/code] hub.
+			</description>
+		</method>
+		<method name="rooms">
+			<return type="CrowdyRoomDirectory" />
+			<param index="0" name="directory" type="String" default="&quot;main&quot;" />
+			<description>
+				The [code]rooms[/code] hub's [param directory]: creates, lists and finds rooms, and holds the player's invites.
+			</description>
+		</method>
+		<method name="session">
+			<return type="CrowdyKitSession" />
+			<param index="0" name="key" type="String" />
+			<description>
+				The game session [param key] of the [code]session[/code] starter hub, usually from [signal CrowdyMatchQueue.matched].
+			</description>
+		</method>
+		<method name="start">
+			<return type="int" enum="Error" />
+			<param index="0" name="session" type="CrowdyGameSession" />
+			<description>
+				Starts on a started [param session]. Returns [constant @GlobalScope.ERR_UNCONFIGURED] otherwise. Restarting stops the previous kit first.
+			</description>
+		</method>
+		<method name="stop">
+			<return type="void" />
+			<description>
+				Fails open requests with [code]NOT_STARTED[/code] and ends every watch.
+			</description>
+		</method>
+		<method name="topic">
+			<return type="CrowdyHubTopic" />
+			<param index="0" name="node_type" type="String" />
+			<param index="1" name="key" type="String" />
+			<param index="2" name="topic" type="String" />
+			<description>
+				Mirrors the public [param topic] of any hub, by [param node_type] and [param key]: for the app's own hubs, which have no class here.
+			</description>
+		</method>
+	</methods>
+</class>

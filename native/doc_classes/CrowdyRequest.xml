@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CrowdyRequest" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		An asynchronous SDK call in progress.
+	</brief_description>
+	<description>
+		Every asynchronous SDK method returns one. It emits [signal completed] exactly once, always from a later frame, so awaiting it right after the call never misses it.
+		[codeblock]
+		var result: CrowdyResult = await Crowdy.identity.sign_in(email, password).completed
+		[/codeblock]
+	</description>
+	<tutorials>
+	</tutorials>
+	<signals>
+		<signal name="completed">
+			<param index="0" name="result" type="CrowdyResult" />
+			<description>
+				Emitted once, with the outcome of the call.
+			</description>
+		</signal>
+	</signals>
+</class>

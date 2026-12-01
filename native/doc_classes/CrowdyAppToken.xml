@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CrowdyAppToken" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		An app-scoped token that starts a game session.
+	</brief_description>
+	<description>
+		Returned by [method CrowdyIdentity.mint_app_token] and passed to [method CrowdyGameSession.start]. The token itself is opaque on purpose: it also keys the realtime connection, so scripts never read or log it.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="app_id" type="String" setter="" getter="get_app_id">
+			The app the token plays.
+		</member>
+		<member name="expires_at" type="String" setter="" getter="get_expires_at">
+			When the token expires, as ISO-8601; empty when it does not.
+		</member>
+		<member name="paused" type="bool" setter="" getter="is_paused">
+			[code]true[/code] when the app is paused: tokens are still minted, but the realtime servers refuse its sends ([code]APP_PAUSED[/code]).
+		</member>
+	</members>
+</class>

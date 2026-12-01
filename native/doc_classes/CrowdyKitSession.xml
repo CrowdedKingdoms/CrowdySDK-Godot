@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CrowdyKitSession" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		One game session of the [code]session[/code] starter hub.
+	</brief_description>
+	<description>
+		Returned by [method CrowdyKit.session]. A session goes from lobby to result: players join and ready up, the host starts it, players act in turn under a time limit, and the hub keeps the score and names the winner.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="act">
+			<return type="CrowdyRequest" />
+			<param index="0" name="action" type="Dictionary" />
+			<description>
+				Plays the player's move; the starter hub takes [code]{points}[/code], 0 to 3. Refusals: [code]not_your_turn[/code], [code]invalid_move[/code].
+			</description>
+		</method>
+		<method name="configure">
+			<return type="CrowdyRequest" />
+			<param index="0" name="config" type="Dictionary" />
+			<description>
+				Changes the session's config: the host, in the lobby.
+			</description>
+		</method>
+		<method name="current_turn" qualifiers="const">
+			<return type="int" />
+			<description>
+				The id of the player whose turn it is; 0 outside [code]playing[/code].
+			</description>
+		</method>
+		<method name="get_key" qualifiers="const">
+			<return type="String" />
+			<description>
+				The session's key.
+			</description>
+		</method>
+		<method name="get_state" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				The last state seen: [code]{config, phase, reserved, players, ready, connected, host, turn, round, scores, winner, moves}[/code], [code]phase[/code] being [code]lobby[/code] or [code]playing[/code]. Empty before [method watch].
+			</description>
+		</method>
+		<method name="is_my_turn" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether it is the player's turn, from the mirrored state.
+			</description>
+		</method>
+		<method name="join">
+			<return type="CrowdyRequest" />
+			<description>
+				Joins the session. Refusals: [code]started[/code], [code]reserved[/code] (a match's session takes its players only), [code]full[/code].
+			</description>
+		</method>
+		<method name="leave">
+			<return type="CrowdyRequest" />
+			<description>
+				Leaves the session.
+			</description>
+		</method>
+		<method name="ready">
+			<return type="CrowdyRequest" />
+			<param index="0" name="ready" type="bool" default="true" />
+			<description>
+				Marks the player ready, or not. Refusal: [code]not_member[/code].
+			</description>
+		</method>
+		<method name="start_game">
+			<return type="CrowdyRequest" />
+			<description>
+				Starts the game: the host, once everyone is ready. Refusals: [code]forbidden[/code], [code]not_ready[/code], [code]too_few_players[/code], [code]started[/code].
+			</description>
+		</method>
+		<method name="unwatch">
+			<return type="void" />
+			<description>
+				Stops mirroring the state.
+			</description>
+		</method>
+		<method name="watch">
+			<return type="CrowdyRequest" />
+			<description>
+				Mirrors the session's state; [signal state_changed] fires with every change.
+			</description>
+		</method>
+	</methods>
+	<signals>
+		<signal name="state_changed">
+			<param index="0" name="state" type="Dictionary" />
+			<description>
+				Emitted with the new state, as [method get_state], on every change while watched.
+			</description>
+		</signal>
+	</signals>
+</class>

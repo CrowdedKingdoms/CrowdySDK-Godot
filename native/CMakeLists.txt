@@ -82,6 +82,15 @@ add_library(crowdy_sdk SHARED
 # Includes name the folder from src/: #include "core/conversions.h".
 target_include_directories(crowdy_sdk PRIVATE src)
 
+# The class reference the Godot editor shows (F1), compiled into the library from doc_classes/.
+# Release export templates never show it, so they leave it out, as godot-cpp's own test does.
+if(GODOTCPP_TARGET MATCHES "editor|template_debug")
+    # godot-cpp's target_doc_sources() runs its Python generator with this scope's interpreter.
+    find_package(Python3 3.4 REQUIRED)
+    file(GLOB doc_class_files CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/doc_classes/*.xml")
+    target_doc_sources(crowdy_sdk "${doc_class_files}")
+endif()
+
 target_link_libraries(crowdy_sdk PRIVATE godot::cpp crowdy)
 
 if(MSVC)

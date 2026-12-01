@@ -6,6 +6,7 @@ library in `addons/crowdy_sdk/bin/`. Change things here only to change what the 
 ```text
 native/
 ├── src/                 The extension (C++), grouped like CrowdyCPP's src/; see below.
+├── doc_classes/         The class reference the Godot editor shows, one XML file per class.
 ├── third_party/
 │   ├── crowdycpp/       CrowdyCPP, the Crowded Kingdoms C++ SDK (submodule).
 │   └── godotcpp/        godot-cpp, Godot's C++ bindings (submodule).
@@ -69,6 +70,24 @@ from `src/`: `#include "core/conversions.h"`.
 | `kit_calls.h` | `KitCalls` (not a Godot class): a kit object's requests and listener events, held until its poll. |
 
 A new `.cpp` goes into the `add_library(crowdy_sdk ...)` list in `CMakeLists.txt`.
+
+## Editor documentation
+
+`doc_classes/` holds the class reference of every class the extension registers, in Godot's
+class XML format. The build compiles it into the library (godot-cpp's `target_doc_sources`, for
+`editor` and `template_debug` builds), and the editor shows it in its help (F1, and hovering a
+method in the script editor). The descriptions use Godot's documentation BBCode (`[method x]`,
+`[code]x[/code]`).
+
+After adding or changing a bound method, signal, property or constant, refresh the files from
+the built library, then fill in the new empty descriptions:
+
+```powershell
+godot --headless --path . --doctool native --gdextension-docs
+```
+
+The tool keeps the existing descriptions and adds or removes entries to match the classes. Run it
+on a copy of the project if the editor has it open.
 
 ## Threading rules
 

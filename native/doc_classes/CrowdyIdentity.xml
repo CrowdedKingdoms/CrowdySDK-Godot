@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CrowdyIdentity" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		The player's Crowded Kingdoms account.
+	</brief_description>
+	<description>
+		Signs the player in, takes a new account through the checks it passes before it may play, manages the account, and mints the app tokens that start a [CrowdyGameSession]. [code]Crowdy.identity[/code] is one.
+		Every call returns a [CrowdyRequest]; [member CrowdyResult.data] is described per method. Calls that need a signed-in player fail with [code]UNAUTHENTICATED[/code] once the session has expired.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="accept_legal_documents">
+			<return type="CrowdyRequest" />
+			<param index="0" name="app_id" type="String" default="&quot;&quot;" />
+			<description>
+				Records that the player accepted the documents of [method fetch_legal_documents]. Call it only after they accepted them in your UI.
+			</description>
+		</method>
+		<method name="change_gamertag">
+			<return type="CrowdyRequest" />
+			<param index="0" name="gamertag" type="String" />
+			<param index="1" name="disambiguation" type="String" default="&quot;&quot;" />
+			<description>
+				Sets the name other players see. A [param gamertag] is 1 to 64 characters and [param disambiguation] at most 128; the pair is unique on the platform, so a taken pair is refused. [code]data[/code]: [code]{gamertag, disambiguation}[/code]. Call [method CrowdyRoomDirectory.watch_invites] again afterwards so others find the player under the new name.
+			</description>
+		</method>
+		<method name="change_password">
+			<return type="CrowdyRequest" />
+			<param index="0" name="current_password" type="String" />
+			<param index="1" name="new_password" type="String" />
+			<description>
+				Changes the password. Every other session of the account ends; this one stays. Refusals: [code]INVALID_CURRENT_PASSWORD[/code], [code]PASSWORD_NOT_SET[/code] (use [method set_password]).
+			</description>
+		</method>
+		<method name="complete_sign_in_link">
+			<return type="CrowdyRequest" />
+			<param index="0" name="token" type="String" />
+			<description>
+				Signs in with the one-time [param token] from an emailed link. [code]data[/code]: [code]{user_id, email, gamertag}[/code].
+			</description>
+		</method>
+		<method name="complete_social_sign_in">
+			<return type="CrowdyRequest" />
+			<param index="0" name="provider" type="String" />
+			<param index="1" name="code" type="String" />
+			<param index="2" name="state" type="String" />
+			<description>
+				Finishes a social sign-in with the [param code] and [param state] the callback received, creating the account the first time. [code]data[/code]: [code]{user_id, email, gamertag}[/code].
+			</description>
+		</method>
+		<method name="create" qualifiers="static">
+			<return type="CrowdyIdentity" />
+			<param index="0" name="api_url" type="String" />
+			<param index="1" name="persist_session" type="bool" default="true" />
+			<description>
+				Creates an identity for the API at [param api_url] (empty uses the SDK's default, production). With [param persist_session], the player stays signed in across launches through a session file in [code]user://[/code].
+			</description>
+		</method>
+		<method name="delete_account">
+			<return type="CrowdyRequest" />
+			<description>
+				Closes the account at once and erases its player data within minutes. Cannot be undone: ask the player to confirm, then stop the kit, safety and session.
+			</description>
+		</method>
+		<method name="fetch_legal_documents">
+			<return type="CrowdyRequest" />
+			<param index="0" name="app_id" type="String" default="&quot;&quot;" />
+			<description>
+				The documents the player must accept: an [Array] of [code]{document_id, version, title, url, app_id}[/code], the platform's plus the app's own when [param app_id] is given. For [code]LEGAL_ACCEPTANCE_REQUIRED[/code].
+			</description>
+		</method>
+		<method name="fetch_linked_identities">
+			<return type="CrowdyRequest" />
+			<description>
+				The ways the player signs in: an [Array] of [code]{identity_id, provider, email, email_verified, created_at, last_sign_in_at}[/code], where [code]provider[/code] is a social provider, [code]email[/code] (links) or [code]password[/code].
+			</description>
+		</method>
+		<method name="fetch_player_profiles">
+			<return type="CrowdyRequest" />
+			<param index="0" name="players" type="PackedInt64Array" />
+			<description>
+				Other players' public names, to show instead of ids, for up to 100 [param players] (platform user ids). [code]data[/code]: [code]{&lt;player id&gt;: {gamertag, disambiguation}}[/code]; ids without an account are left out.
+			</description>
+		</method>
+		<method name="fetch_profile">
+			<return type="CrowdyRequest" />
+			<description>
+				[code]data[/code]: [code]{user_id, email, gamertag, disambiguation, is_confirmed, age_bracket, country}[/code].
+			</description>
+		</method>
+		<method name="fetch_sign_in_providers">
+			<return type="CrowdyRequest" />
+			<description>
+				The social providers the platform has enabled, as a [PackedStringArray] ([code]google[/code], [code]apple[/code], [code]discord[/code]); empty when none is. Show a button for each one listed, never a fixed list.
+			</description>
+		</method>
+		<method name="is_signed_in" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Whether a session token is held. It may have expired: [method fetch_profile] checks.
+			</description>
+		</method>
+		<method name="link_identity">
+			<return type="CrowdyRequest" />
+			<param index="0" name="provider" type="String" />
+			<param index="1" name="code" type="String" />
+			<param index="2" name="state" type="String" />
+			<description>
+				Adds a social sign-in to the signed-in account, from a [method start_social_sign_in] callback. [code]data[/code]: the new [code]{identity_id, ...}[/code].
+			</description>
+		</method>
+		<method name="mint_app_token">
+			<return type="CrowdyRequest" />
+			<param index="0" name="app_id" type="String" />
+			<description>
+				Mints the [CrowdyAppToken] that starts a [CrowdyGameSession] in [param app_id]. Fails with [code]EMAIL_CONFIRMATION_REQUIRED[/code], [code]LEGAL_ACCEPTANCE_REQUIRED[/code] or [code]AGE_REQUIRED[/code] until the account passes those checks.
+			</description>
+		</method>
+		<method name="poll">
+			<return type="void" />
+			<description>
+				Delivers finished requests. Call once per frame on the main thread; the [code]Crowdy[/code] autoload already does.
+			</description>
+		</method>
+		<method name="record_player_age">
+			<return type="CrowdyRequest" />
+			<param index="0" name="birth_date" type="String" />
+			<param index="1" name="country" type="String" />
+			<param index="2" name="parental_confirmation" type="bool" default="false" />
+			<description>
+				Records the player's [param birth_date] ([code]YYYY-MM-DD[/code]; only the year and month are kept) and [param country] (ISO 3166-1 alpha-2, such as [code]US[/code]), for [code]AGE_REQUIRED[/code]. A player under 18 must confirm with [param parental_confirmation] that a parent agreed. [code]data[/code]: [code]{age_bracket, country}[/code].
+			</description>
+		</method>
+		<method name="register_user">
+			<return type="CrowdyRequest" />
+			<param index="0" name="email" type="String" />
+			<param index="1" name="password" type="String" />
+			<param index="2" name="gamertag" type="String" default="&quot;&quot;" />
+			<description>
+				Creates an account and signs in. [code]data[/code]: [code]{user_id, email, gamertag}[/code]. The platform emails a confirmation link the player must open before [method mint_app_token] succeeds.
+			</description>
+		</method>
+		<method name="request_password_reset">
+			<return type="CrowdyRequest" />
+			<param index="0" name="email" type="String" />
+			<description>
+				Emails a password reset link.
+			</description>
+		</method>
+		<method name="request_sign_in_link">
+			<return type="CrowdyRequest" />
+			<param index="0" name="email" type="String" />
+			<param index="1" name="redirect_uri" type="String" default="&quot;&quot;" />
+			<description>
+				Emails a one-time sign-in link that opens [param redirect_uri] (the platform's sign-in page when empty) with a token. Succeeds whether or not the address has an account; the link creates one on first use.
+			</description>
+		</method>
+		<method name="resend_confirmation_email">
+			<return type="CrowdyRequest" />
+			<param index="0" name="email" type="String" />
+			<description>
+				Sends the account confirmation email again, for [code]EMAIL_CONFIRMATION_REQUIRED[/code].
+			</description>
+		</method>
+		<method name="set_password">
+			<return type="CrowdyRequest" />
+			<param index="0" name="password" type="String" />
+			<description>
+				Adds a password to an account made by an emailed link or a social provider. Refusal: [code]PASSWORD_ALREADY_SET[/code] (use [method change_password]).
+			</description>
+		</method>
+		<method name="sign_in">
+			<return type="CrowdyRequest" />
+			<param index="0" name="email" type="String" />
+			<param index="1" name="password" type="String" />
+			<description>
+				Signs in with email and password. [code]data[/code]: [code]{user_id, email, gamertag}[/code].
+			</description>
+		</method>
+		<method name="sign_out">
+			<return type="CrowdyRequest" />
+			<description>
+				Ends this device's session. The local session ends at once.
+			</description>
+		</method>
+		<method name="sign_out_everywhere">
+			<return type="CrowdyRequest" />
+			<description>
+				Ends every session of the account on every device, this one included, and every app token minted from them. Stop [code]Crowdy.kit[/code], [code]Crowdy.safety[/code] and [code]Crowdy.session[/code] afterwards.
+			</description>
+		</method>
+		<method name="start_social_sign_in">
+			<return type="CrowdyRequest" />
+			<param index="0" name="provider" type="String" />
+			<param index="1" name="redirect_uri" type="String" />
+			<description>
+				Starts a social sign-in. [code]data[/code]: [code]{authorize_url, state}[/code]; open [code]authorize_url[/code] with [method OS.shell_open]. The provider sends the browser back to [param redirect_uri], a callback registered for the app, with a [code]code[/code] and the same [code]state[/code].
+			</description>
+		</method>
+		<method name="unlink_identity">
+			<return type="CrowdyRequest" />
+			<param index="0" name="identity_id" type="String" />
+			<description>
+				Removes a way to sign in. [code]data[/code]: [code]true[/code] once removed. The last one cannot be removed.
+			</description>
+		</method>
+	</methods>
+</class>
