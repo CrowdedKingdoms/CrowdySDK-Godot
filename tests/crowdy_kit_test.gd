@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
-## Offline tests of CrowdyKit and the Dictionary to hub data conversion behind
-## CrowdyKitSession.act() and configure(). No account or hub is needed: a stopped kit runs
-## every check before it would send, so a call that passes the conversion fails with
-## NOT_STARTED and one that does not fails with INVALID_ARGUMENT.
+## Offline tests of CrowdyKit, the objects it hands out (queues, sessions, ratings, room
+## directories, rooms, topics) and the Dictionary to hub data conversion behind their calls.
+## No account or hub is needed: a stopped kit runs every check before it would send, so a call
+## that passes the checks fails with NOT_STARTED and one that does not with INVALID_ARGUMENT.
 ##
 ## The other direction (hub answers to Dictionary) needs a running hub and is covered by the
 ## kit_match demo.
@@ -115,3 +115,127 @@ func test_hub_data_refuses_a_dictionary_holding_itself() -> void:
 	var result := _complete(_kit.session("m1").act(data))
 	data.clear()  # Breaks the reference cycle.
 	assert_str(result.error_code).is_equal("INVALID_ARGUMENT")
+
+
+func test_one_object_per_name_for_ratings_rooms_and_topics() -> void:
+	var pool := _kit.ratings("chess:ranked")
+	assert_object(_kit.ratings("chess:ranked")).is_same(pool)
+	assert_str(pool.get_pool()).is_equal("chess:ranked")
+
+	var directory := _kit.rooms()
+	assert_object(_kit.rooms("main")).is_same(directory)
+	assert_object(_kit.rooms("tournaments")).is_not_same(directory)
+	assert_str(directory.get_directory()).is_equal("main")
+
+	var room := _kit.room("r1")
+	assert_object(_kit.room("r1")).is_same(room)
+	assert_str(room.get_key()).is_equal("r1")
+
+	var topic := _kit.topic("table", "t1", "table")
+	assert_object(_kit.topic("table", "t1", "table")).is_same(topic)
+	assert_object(_kit.topic("table", "t1", "hands")).is_not_same(topic)
+	assert_str(topic.get_node_type()).is_equal("table")
+	assert_str(topic.get_key()).is_equal("t1")
+	assert_str(topic.get_topic()).is_equal("table")
+
+
+func test_stopped_ratings_refuse_calls() -> void:
+	var pool := _kit.ratings("chess:ranked")
+	for call: Callable in [pool.me, pool.lookup.bind(PackedInt64Array([2, 3])), pool.top, pool.around, pool.history, pool.watch]:
+		assert_str(_complete(call.call()).error_code).is_equal("NOT_STARTED")
+	assert_dict(pool.get_board()).is_empty()
+
+
+func test_ratings_check_arguments_first() -> void:
+	var pool := _kit.ratings("chess:ranked")
+	for call: Callable in [
+		pool.lookup.bind(PackedInt64Array()),
+		pool.top.bind(0),
+		pool.top.bind(101),
+		pool.top.bind(10, -1),
+		pool.around.bind(-1),
+		pool.around.bind(51),
+		pool.history.bind(0),
+	]:
+		assert_str(_complete(call.call()).error_code).is_equal("INVALID_ARGUMENT")
+
+
+func test_stopped_directory_refuses_calls() -> void:
+	var directory := _kit.rooms()
+	for call: Callable in [
+		directory.create.bind({"game": "chess", "visibility": "private"}),
+		directory.list,
+		directory.list.bind({"game": "chess"}),
+		directory.find.bind("abc123"),
+		directory.decline.bind("r1"),
+		directory.watch,
+		directory.watch_invites,
+	]:
+		assert_str(_complete(call.call()).error_code).is_equal("NOT_STARTED")
+	assert_array(directory.get_rooms()).is_empty()
+	assert_array(directory.get_invites()).is_empty()
+
+
+func test_directory_checks_arguments_first() -> void:
+	var directory := _kit.rooms()
+	for call: Callable in [
+		directory.create.bind({"name": "no game"}),
+		directory.create.bind({"game": "chess", "position": Vector2.ZERO}),
+		directory.find.bind("  "),
+		directory.decline.bind(""),
+	]:
+		assert_str(_complete(call.call()).error_code).is_equal("INVALID_ARGUMENT")
+
+
+func test_stopped_room_refuses_calls() -> void:
+	var room := _kit.room("r1")
+	for call: Callable in [
+		room.join,
+		room.join.bind("ABC123"),
+		room.spectate,
+		room.leave,
+		room.invite.bind(2),
+		room.invite.bind(3, true),
+		room.uninvite.bind(2),
+		room.kick.bind(2),
+		room.configure.bind({"max_players": 4}),
+		room.ready,
+		room.start_game,
+		room.act.bind({"from": "e2", "to": "e4"}),
+		room.report_result.bind({"winner": 1}),
+		room.resign,
+		room.watch,
+		room.refresh,
+	]:
+		assert_str(_complete(call.call()).error_code).is_equal("NOT_STARTED")
+	assert_dict(room.get_state()).is_empty()
+	assert_str(room.get_role()).is_empty()
+	assert_bool(room.is_host()).is_false()
+	assert_bool(room.is_my_turn()).is_false()
+	assert_int(room.current_turn()).is_equal(0)
+
+
+func test_room_checks_arguments_first() -> void:
+	var room := _kit.room("r1")
+	for call: Callable in [
+		room.invite.bind(0),
+		room.kick.bind(-5),
+		room.report_result.bind({}),
+		room.act.bind({"piece": Vector2i(1, 2)}),
+	]:
+		assert_str(_complete(call.call()).error_code).is_equal("INVALID_ARGUMENT")
+
+
+func test_stopped_topic_refuses_calls() -> void:
+	var topic := _kit.topic("table", "t1", "table")
+	for call: Callable in [topic.watch, topic.resync]:
+		assert_str(_complete(call.call()).error_code).is_equal("NOT_STARTED")
+	assert_bool(topic.is_watching()).is_false()
+	assert_dict(topic.get_state()).is_empty()
+
+
+func test_call_hub_checks_then_needs_a_started_kit() -> void:
+	assert_str(_complete(_kit.call_hub("rooms", "main", "list")).error_code).is_equal("NOT_STARTED")
+	assert_str(_complete(_kit.call_hub("rooms", "main", "list", {"game": "chess"}, true)).error_code).is_equal("NOT_STARTED")
+	assert_str(_complete(_kit.call_hub("", "main", "list")).error_code).is_equal("INVALID_ARGUMENT")
+	assert_str(_complete(_kit.call_hub("rooms", "main", "list", {"at": Vector3.ONE})).error_code).is_equal("INVALID_ARGUMENT")
