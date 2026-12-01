@@ -110,6 +110,8 @@ Creates rooms and holds the public listing and each player's invites.
 | `find` | player | `{code}` | `{key, game, visibility}`; `not_found` |
 | `invites` | player | none | the caller's invites `[{room, game, name, from, role, at}]` (at most 50) |
 | `decline` | player | `{room}` | true |
+| `register` | player | none | `{player, gamertag, disambiguation}`: the caller, as the platform names them; `unavailable` if the platform did not answer |
+| `find_player` | player | `{gamertag, disambiguation?}` | `{players: [{player, gamertag, disambiguation}]}` (at most 10); `bad_request` (not 1 to 64 characters) |
 | `create_ranked` | instance (`ranked`) | `{game, pool, players: [id]}` | `{key}` |
 | `update` | instance (`room`) | the room's summary | true |
 | `close` | instance (`room`) | `{key}` | true |
@@ -129,6 +131,14 @@ Creates rooms and holds the public listing and each player's invites.
   carries `changed` messages with `what: "invites"` for players whose invites changed.
 - Invites expire with their room (`close`). `decline` removes one and tells the room
   (`room.declined`).
+- **Finding players by gamertag.** The platform names a player id (`playerProfiles`, which the
+  SDK reads directly) but has no search the other way for players, so the directory keeps an
+  index. `register` adds the caller under the gamertag the platform gives (`players.get`, scope
+  `players.read`), never one the caller sends. `find_player` matches whole gamertags in any
+  case (and the disambiguation when given), then checks each match with the platform, leaving
+  out players who changed gamertag since. Only players who registered can be found: the SDK
+  registers when the game watches its invites. An erased account leaves the index and its
+  invites go.
 
 ## `room` (key: from `rooms.create`)
 

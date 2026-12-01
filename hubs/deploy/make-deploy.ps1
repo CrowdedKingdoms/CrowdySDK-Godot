@@ -39,10 +39,11 @@ function New-Seed {
 
 # The manifest entries of this repository's types. `calls` lists the types each may call;
 # the platform refuses any other call, which is what keeps players out of `record`,
-# `update` and the like.
+# `update` and the like. `scopes` lists the platform data a type may read: `rooms` reads
+# players' gamertags for `find_player`.
 $types = [ordered]@{
     rating = @{ kind = 'hub'; parent = 'world'; crate = 'rating'; client = $true }
-    rooms  = @{ kind = 'hub'; parent = 'world'; crate = 'rooms'; client = $true; calls = @('room'); seed_b64 = New-Seed }
+    rooms  = @{ kind = 'hub'; parent = 'world'; crate = 'rooms'; client = $true; calls = @('room'); scopes = @('players.read'); seed_b64 = New-Seed }
     room   = @{ kind = 'hub'; parent = 'rooms'; crate = 'room'; client = $true; calls = @('rooms', 'rating'); seed_b64 = New-Seed }
     ranked = @{ kind = 'hub'; parent = 'world'; crate = 'ranked'; client = $true; calls = @('rating', 'rooms') }
 }
