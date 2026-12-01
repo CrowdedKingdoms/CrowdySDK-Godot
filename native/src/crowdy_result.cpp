@@ -59,6 +59,18 @@ Ref<CrowdyResult> CrowdyResult::failure_from(crowdy::Errc p_code, const String &
 	return failure(error_code_of(p_code), message);
 }
 
+Ref<CrowdyResult> CrowdyResult::from_kit_reply(const crowdy::kit::KitReply &p_reply) {
+	if (p_reply.ok()) {
+		return success(to_variant(p_reply.value()));
+	}
+	if (p_reply.refusal) {
+		return failure(to_godot(p_reply.refusal->code), to_godot(p_reply.refusal->text));
+	}
+	const String code = error_code_of(p_reply.status);
+	const String message = to_godot(p_reply.message());
+	return failure(code, message.is_empty() ? code : message);
+}
+
 String CrowdyResult::_to_string() const {
 	if (ok) {
 		return "<CrowdyResult OK>";

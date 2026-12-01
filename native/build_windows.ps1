@@ -4,8 +4,9 @@ Builds the Crowdy SDK GDExtension for Windows into addons/crowdy_sdk/bin.
 
 .DESCRIPTION
 Configures and builds native/ with CMake. godot-cpp and CrowdyCPP are built from the
-third_party submodules into the same build tree. libcurl, OpenSSL and libopus come
-from vcpkg (x64-windows): vcpkg install curl openssl opus --triplet x64-windows
+third_party submodules into the same build tree. libcurl (with WebSockets, which the
+Game Kit needs), OpenSSL and libopus come from vcpkg (x64-windows):
+vcpkg install curl[websockets] openssl opus --triplet x64-windows
 
 .PARAMETER VcpkgRoot
 The vcpkg installation that provides curl, openssl and opus. Defaults to $env:VCPKG_ROOT.
@@ -43,7 +44,19 @@ if ($VcpkgRoot) {
     $configureArgs += "-DCMAKE_TOOLCHAIN_FILE=$toolchain"
 }
 
-cmake @configureArgs
+# CrowdyCPP's configure runs a test program against libcurl to see whether it speaks ws and
+# wss; without vcpkg's DLLs on PATH that program cannot start, and the WebSocket transport is
+# left out of the build. CMake builds that program in Debug, against vcpkg's debug libcurl.
+$savedPath = $env:PATH
+if ($VcpkgRoot) {
+    $installed = Join-Path $VcpkgRoot "installed\x64-windows"
+    $env:PATH = "$(Join-Path $installed 'debug\bin');$(Join-Path $installed 'bin');$env:PATH"
+}
+try {
+    cmake @configureArgs
+} finally {
+    $env:PATH = $savedPath
+}
 if ($LASTEXITCODE -ne 0) {
     throw "CMake configure failed."
 }

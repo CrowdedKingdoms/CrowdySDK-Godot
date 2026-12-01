@@ -84,6 +84,9 @@ public:
 	godot::String get_host_user_id() const;
 	godot::Dictionary get_stats() const;
 
+	// For CrowdyKit, which uses the session's client and token. Not ok() while stopped.
+	const crowdy::GameSession &get_game() const { return game; }
+
 protected:
 	static void _bind_methods();
 

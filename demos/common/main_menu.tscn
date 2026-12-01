@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://demos/common/demo_info.gd" id="3_demo_info"]
 [ext_resource type="Resource" path="res://demos/shared_world/demo.tres" id="4_shared_world"]
 [ext_resource type="Resource" path="res://demos/push_arena/demo.tres" id="5_push_arena"]
+[ext_resource type="Resource" path="res://demos/kit_match/demo.tres" id="6_kit_match"]
 
 [node name="MainMenu" type="Control" unique_id=700761348]
 layout_mode = 3
@@ -15,7 +16,7 @@ grow_horizontal = 2
 grow_vertical = 2
 theme = ExtResource("2_theme")
 script = ExtResource("1_a5g6c")
-demos = Array[ExtResource("3_demo_info")]([ExtResource("4_shared_world"), ExtResource("5_push_arena")])
+demos = Array[ExtResource("3_demo_info")]([ExtResource("4_shared_world"), ExtResource("5_push_arena"), ExtResource("6_kit_match")])
 
 [node name="Content" type="VBoxContainer" parent="." unique_id=1609282680]
 layout_mode = 1
