@@ -367,7 +367,10 @@ mod tests {
         call(&mut hub, 2, "join", Value::Null);
         hub.advance(TICK_MS).unwrap();
         assert!(
-            matches!(call(&mut hub, 1, "status", Value::Null), Place::Queued { .. }),
+            matches!(
+                call(&mut hub, 1, "status", Value::Null),
+                Place::Queued { .. }
+            ),
             "two are not enough"
         );
         call(&mut hub, 3, "join", Value::Null);

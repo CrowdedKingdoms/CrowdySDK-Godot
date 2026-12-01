@@ -55,7 +55,10 @@ fn for_pool_in(table: &[(&str, Settings)], pool: &str) -> Settings {
     }
     let settings = find(game).unwrap_or(DEFAULT);
     match player_count(pool) {
-        Some(players) => Settings { players, ..settings },
+        Some(players) => Settings {
+            players,
+            ..settings
+        },
         None => settings,
     }
 }
@@ -64,7 +67,9 @@ fn for_pool_in(table: &[(&str, Settings)], pool: &str) -> Settings {
 fn player_count(pool: &str) -> Option<usize> {
     let (_, tail) = pool.rsplit_once('-')?;
     let players = tail.strip_suffix('p')?.parse().ok()?;
-    (PLAYERS_MIN..=PLAYERS_MAX).contains(&players).then_some(players)
+    (PLAYERS_MIN..=PLAYERS_MAX)
+        .contains(&players)
+        .then_some(players)
 }
 
 #[cfg(test)]
@@ -109,7 +114,13 @@ mod tests {
             "an entry for the whole queue wins"
         );
         assert_eq!(for_pool_in(&[], "go:casual-64p").players, 64);
-        for pool in ["go:casual-1p", "go:casual-65p", "go:casual-p", "go:casual-xp", "go:4p"] {
+        for pool in [
+            "go:casual-1p",
+            "go:casual-65p",
+            "go:casual-p",
+            "go:casual-xp",
+            "go:4p",
+        ] {
             assert_eq!(for_pool_in(&[], pool), DEFAULT, "{pool}");
         }
     }

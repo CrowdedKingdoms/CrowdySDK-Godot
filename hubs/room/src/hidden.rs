@@ -909,7 +909,10 @@ mod tests {
             .apply(2, &[show("hand:1", 5), show("hand:2", 4)], &mut rng())
             .unwrap();
         assert_eq!(t.piles["discard"].items[..5], dice[..]);
-        assert!(fx.touched.contains(&1), "1's cup emptied: their view changed");
+        assert!(
+            fx.touched.contains(&1),
+            "1's cup emptied: their view changed"
+        );
     }
 
     #[test]
