@@ -202,6 +202,7 @@ func test_stopped_room_refuses_calls() -> void:
 		room.ready,
 		room.start_game,
 		room.act.bind({"from": "e2", "to": "e4"}),
+		room.act.bind({"move": "draw", "ops": [{"op": "move", "from": "deck", "to": "hand", "count": 1}]}),
 		room.report_result.bind({"winner": 1}),
 		room.resign,
 		room.watch,
@@ -209,6 +210,7 @@ func test_stopped_room_refuses_calls() -> void:
 	]:
 		assert_str(_complete(call.call()).error_code).is_equal("NOT_STARTED")
 	assert_dict(room.get_state()).is_empty()
+	assert_dict(room.get_private()).is_empty()
 	assert_str(room.get_role()).is_empty()
 	assert_bool(room.is_host()).is_false()
 	assert_bool(room.is_my_turn()).is_false()

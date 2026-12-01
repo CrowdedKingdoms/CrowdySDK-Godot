@@ -23,7 +23,8 @@ namespace crowdy_godot {
 //
 // The room's state is read with a call the hub answers only for members and invited players,
 // and read again when the hub says it changed, so a private room shows nothing to others (hub
-// topics have no access control).
+// topics have no access control). Hidden information (a hand of cards) is a second read, the
+// caller's own view, which the hub answers for each player alone.
 class CrowdyRoom : public godot::RefCounted {
 	GDCLASS(CrowdyRoom, godot::RefCounted)
 
@@ -52,6 +53,7 @@ public:
 	void unwatch();
 	godot::Ref<CrowdyRequest> refresh();
 	godot::Dictionary get_state() const;
+	godot::Dictionary get_private() const;
 
 	godot::String get_role() const;
 	bool is_host() const;
@@ -69,8 +71,10 @@ private:
 	godot::String key;
 	int64_t player_id = 0;
 	HubEndpoint<CrowdyRoom> hub;
-	// The started kit's mirror of the room; null while the kit is stopped.
+	// The started kit's mirrors of the room and of the caller's own view of it; null while the
+	// kit is stopped.
 	std::unique_ptr<crowdy::kit::PrivateState> state;
+	std::unique_ptr<crowdy::kit::PrivateState> private_view;
 };
 
 } // namespace crowdy_godot

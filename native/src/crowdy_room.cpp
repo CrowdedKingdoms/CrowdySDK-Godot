@@ -19,6 +19,22 @@ const char *const ROOM_TOPIC = "room";
 // The `changed` message's `what`, and the call that reads the room for its caller.
 const char *const ROOM_WHAT = "room";
 const char *const STATE_METHOD = "state";
+// The same for the caller's hidden information: their own piles and data.
+const char *const PRIVATE_WHAT = "private";
+const char *const PRIVATE_METHOD = "private";
+
+// A PrivateState of the room that reads with `p_method` and again on `changed` naming `p_what`.
+std::unique_ptr<crowdy::kit::PrivateState> room_reader(const std::shared_ptr<crowdy::kit::KitRuntime> &p_runtime,
+		const std::string &p_key, const char *p_what, const char *p_method) {
+	std::weak_ptr<crowdy::kit::KitRuntime> weak_runtime = p_runtime;
+	return std::make_unique<crowdy::kit::PrivateState>(p_runtime, CrowdyRoom::NODE_TYPE, p_key, ROOM_TOPIC,
+			std::vector<std::string>{ p_what },
+			[weak_runtime, p_key, p_method](crowdy::kit::KitCallback p_done) {
+				if (const std::shared_ptr<crowdy::kit::KitRuntime> runtime = weak_runtime.lock()) {
+					runtime->call(CrowdyRoom::NODE_TYPE, p_key, p_method, crowdy::graphql::JVal(), std::move(p_done));
+				}
+			});
+}
 
 bool holds(const Variant &p_list, int64_t p_player) {
 	if (p_list.get_type() != Variant::ARRAY) {
@@ -47,15 +63,8 @@ void CrowdyRoom::setup(const String &p_key) {
 void CrowdyRoom::attach(const std::shared_ptr<crowdy::kit::KitRuntime> &p_runtime, int64_t p_player_id) {
 	player_id = p_player_id;
 	hub.attach(p_runtime);
-	const std::string room_key = hub.get_key();
-	std::weak_ptr<crowdy::kit::KitRuntime> weak_runtime = p_runtime;
-	state = std::make_unique<crowdy::kit::PrivateState>(p_runtime, NODE_TYPE, room_key, ROOM_TOPIC,
-			std::vector<std::string>{ ROOM_WHAT },
-			[weak_runtime, room_key](crowdy::kit::KitCallback p_done) {
-				if (const std::shared_ptr<crowdy::kit::KitRuntime> runtime = weak_runtime.lock()) {
-					runtime->call(NODE_TYPE, room_key, STATE_METHOD, crowdy::graphql::JVal(), std::move(p_done));
-				}
-			});
+	state = room_reader(p_runtime, hub.get_key(), ROOM_WHAT, STATE_METHOD);
+	private_view = room_reader(p_runtime, hub.get_key(), PRIVATE_WHAT, PRIVATE_METHOD);
 	const KitCalls<CrowdyRoom>::EventQueue events = hub.get_calls().event_queue();
 	// Read when emitted: several changes in one poll emit the latest state each time.
 	state->subscribe([events]() {
@@ -63,9 +72,15 @@ void CrowdyRoom::attach(const std::shared_ptr<crowdy::kit::KitRuntime> &p_runtim
 			p_self.emit_signal("state_changed", p_self.get_state());
 		});
 	});
+	private_view->subscribe([events]() {
+		events([](CrowdyRoom &p_self) {
+			p_self.emit_signal("private_changed", p_self.get_private());
+		});
+	});
 }
 
 void CrowdyRoom::detach() {
+	private_view.reset();
 	state.reset();
 	hub.detach();
 	player_id = 0;
@@ -148,12 +163,15 @@ Ref<CrowdyRequest> CrowdyRoom::watch() {
 	}
 	auto [request, done] = hub.get_calls().begin();
 	state->start(std::move(done));
+	// A player with nothing hidden reads an empty view; the request follows the room's read.
+	private_view->start();
 	return request;
 }
 
 void CrowdyRoom::unwatch() {
 	if (state) {
 		state->stop();
+		private_view->stop();
 	}
 }
 
@@ -163,11 +181,16 @@ Ref<CrowdyRequest> CrowdyRoom::refresh() {
 	}
 	auto [request, done] = hub.get_calls().begin();
 	state->refresh(std::move(done));
+	private_view->refresh();
 	return request;
 }
 
 Dictionary CrowdyRoom::get_state() const {
 	return state ? to_dictionary(state->get()) : Dictionary();
+}
+
+Dictionary CrowdyRoom::get_private() const {
+	return private_view ? to_dictionary(private_view->get()) : Dictionary();
 }
 
 String CrowdyRoom::get_role() const {
@@ -227,6 +250,7 @@ void CrowdyRoom::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("unwatch"), &CrowdyRoom::unwatch);
 	ClassDB::bind_method(D_METHOD("refresh"), &CrowdyRoom::refresh);
 	ClassDB::bind_method(D_METHOD("get_state"), &CrowdyRoom::get_state);
+	ClassDB::bind_method(D_METHOD("get_private"), &CrowdyRoom::get_private);
 	ClassDB::bind_method(D_METHOD("get_role"), &CrowdyRoom::get_role);
 	ClassDB::bind_method(D_METHOD("is_host"), &CrowdyRoom::is_host);
 	ClassDB::bind_method(D_METHOD("is_my_turn"), &CrowdyRoom::is_my_turn);
@@ -234,6 +258,7 @@ void CrowdyRoom::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_key"), &CrowdyRoom::get_key);
 
 	ADD_SIGNAL(MethodInfo("state_changed", PropertyInfo(Variant::DICTIONARY, "state")));
+	ADD_SIGNAL(MethodInfo("private_changed", PropertyInfo(Variant::DICTIONARY, "view")));
 }
 
 } // namespace crowdy_godot
