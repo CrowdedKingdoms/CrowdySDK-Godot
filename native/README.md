@@ -47,8 +47,10 @@ not reload the library while running. The extension targets the Godot 4.7 API
 | `crowdy_ratings.*` | `CrowdyRatings`: one pool of the `rating` hub (calls, and the `board` topic as a `HubState`). |
 | `crowdy_room_directory.*` | `CrowdyRoomDirectory`: the `rooms` hub (calls, the `rooms` topic, the player's invites as a `PrivateState`). |
 | `crowdy_room.*` | `CrowdyRoom`: one room of the `room` hub, its state a `PrivateState` read with `state`. |
+| `crowdy_safety.*` | `CrowdySafety`: the player's safety controls in one app (CrowdyCPP's `client.safety()`) on the game session's client, as `CrowdyKit` uses it. |
 | `crowdy_hub_topic.*` | `CrowdyHubTopic`: any hub's public topic (`HubState`). |
 | `hub_endpoint.h` | `HubEndpoint` (not a Godot class): one hub (node type, key) called by method name over the kit's runtime, with its `KitCalls`. |
+| `client_calls.h` | `ClientCalls` (not a Godot class): the GraphQL requests of an object that shares a client it does not own (`CrowdySafety`), held until its poll. |
 | `kit_calls.h` | `KitCalls` (not a Godot class): a kit object's requests and listener events, held until its poll. |
 | `crowdy_app_token.*` | `CrowdyAppToken`: the opaque token passed from identity to session. |
 | `async_host_election.*` | Host election that does not block the main thread. |
@@ -65,7 +67,8 @@ not reload the library while running. The extension targets the Godot 4.7 API
 - Closures handed to CrowdyCPP capture plain C++ values (a request id, `this`), never Godot
   objects: CrowdyCPP may copy or destroy them on its own threads. Game Kit closures capture a
   weak link to their object's inbox (`KitCalls`) instead of `this`: the kit runs callbacks still
-  queued when it closes, after the object may be gone.
+  queued when it closes, after the object may be gone. `CrowdySafety`'s do the same
+  (`ClientCalls`), since the game session's client it shares can outlive it.
 - Blocking calls run in a `BackgroundCall` on copies of what they need. No thread is detached:
   destroying the owner waits for the call, so nothing runs after Godot unloads the library.
 
