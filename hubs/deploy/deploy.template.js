@@ -1,5 +1,5 @@
 // Deploys the app's hubs: the world, matchmaker and session starters, plus this repository's
-// rating, rooms and room. Made by make-deploy.ps1; paste it into the DevTools console of a
+// rating, rooms, room and ranked. Made by make-deploy.ps1; paste it into the DevTools console of a
 // Studio page (see hubs/README.md). It builds first and goes live only if the build succeeds.
 // This file holds the hubs' secret seeds: do not share or commit it.
 (async () => {

@@ -3,4 +3,4 @@
 # own Cargo.toml (see README.md), so members do not inherit anything from this file.
 [workspace]
 resolver = "3"
-members = ["rating", "rooms", "room"]
+members = ["rating", "rooms", "room", "ranked"]

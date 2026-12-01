@@ -7,7 +7,7 @@
 //! Calls, as `docs/hubs.md` specifies them:
 //! - players: `create { game, .. }`, `list { game?, phase?, open?, limit?, after? }`,
 //!   `find { code }`, `invites`, `decline { room }`, and the kit's `snapshot { topic: "rooms" }`;
-//! - other hubs: `create_ranked { game, pool, players }` (a matchmaker), and from the rooms
+//! - other hubs: `create_ranked { game, pool, players }` (a `ranked` queue), and from the rooms
 //!   themselves `update` (the room's summary), `close { key }`, `invite` and `uninvite`.
 //!
 //! The directory calls `room.open` and waits for it; rooms only ever *send* to the directory

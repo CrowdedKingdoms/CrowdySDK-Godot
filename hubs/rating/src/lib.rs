@@ -9,7 +9,7 @@
 //! - players: `me`, `lookup { players }`, `top { limit, offset }`, `around { radius }`,
 //!   `history { limit }`, and the kit's `snapshot { topic: "board" }`;
 //! - other hubs: `record { room, players, result }` (the `room` hub) and
-//!   `ratings { players }` (a matchmaker). Only types whose manifest entry lists `rating` in
+//!   `ratings { players }` (a `ranked` queue). Only types whose manifest entry lists `rating` in
 //!   `calls` can reach these, which is what keeps players out of them.
 
 mod elo;

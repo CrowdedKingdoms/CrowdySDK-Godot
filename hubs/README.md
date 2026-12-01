@@ -1,7 +1,7 @@
 # Hubs
 
 The app's own ck-exec hubs, in Rust (`ckx-sdk` 0.15). The SDK's `CrowdyRatings`,
-`CrowdyRoomDirectory` and `CrowdyRoom` call them; [docs/hubs.md](../docs/hubs.md) is their
+`CrowdyRoomDirectory`, `CrowdyRoom` and `CrowdyKit.ranked_queue()` call them; [docs/hubs.md](../docs/hubs.md) is their
 contract, and [docs/turn-based-games.md](../docs/turn-based-games.md) shows how a game uses
 them. One deployment serves every game of the app: the hubs know no game's rules.
 
@@ -10,17 +10,19 @@ them. One deployment serves every game of the app: the hubs know no game's rules
 | `rating/` | the pool, `<game>:<queue>` | Elo ratings, changed only by the room's results. Settings per pool in `src/settings.rs`. |
 | `rooms/` | the directory, `main` | Creates rooms (secret key, join code), the public listing, invites. |
 | `room/` | made by `rooms` | One game: seats, turns, results; hidden piles and counters, dice and shuffles. |
+| `ranked/` | the pool, `<game>:<queue>` | Ranked matchmaking: matches by the `rating` hub's ratings, then has `rooms` make a reserved ranked room. Settings per queue in `src/settings.rs`. |
 
 ```text
 hubs/
-  Cargo.toml            Workspace, to build and test the three together.
-  rating/  rooms/  room/  One crate each: Cargo.toml and src/ (the platform builds each alone).
+  Cargo.toml            Workspace, to build and test the four together.
+  rating/  rooms/  room/  ranked/
+                        One crate each: Cargo.toml and src/ (the platform builds each alone).
   deploy/               make-deploy.ps1 and the console script it fills in.
 ```
 
 Each crate keeps its rules in plain structs with unit tests, apart from the `Hub` glue in
-`lib.rs` (`room/src/room.rs`, `room/src/hidden.rs`, `rating/src/elo.rs`), so they read and test
-without the platform.
+`lib.rs` (`room/src/room.rs`, `room/src/hidden.rs`, `rating/src/elo.rs`,
+`ranked/src/queue.rs`), so they read and test without the platform.
 
 ## Build and test
 
@@ -55,7 +57,8 @@ that brings in Rust a little at a time:
 | `room/src/secure_rng.rs` | Arrays, bit operations, wrapping arithmetic, testing against a published answer. |
 | `room/src/hidden.rs` | Tagged enums read from data (`#[serde(tag = "op")]`), maps, all-or-none by working on a copy. |
 | `room/src/room.rs` | A state machine (`Phase`), borrowing rules in practice, a struct that borrows (`View<'a>`). |
-| `room/src/lib.rs`, `rooms/src/lib.rs` | The platform: calls, timers, topics, and hubs calling each other. |
+| `ranked/src/queue.rs` | Internally tagged enums as answers (`#[serde(tag = "state")]`), `let ... else`, sorting by a key, a greedy search. |
+| `room/src/lib.rs`, `rooms/src/lib.rs`, `ranked/src/lib.rs` | The platform: calls, timers, topics, and hubs calling each other. |
 
 [The Rust Book](https://doc.rust-lang.org/book/) explains each idea; `ckx-sdk`'s own docs are on
 [docs.rs](https://docs.rs/ckx-sdk/0.15.0).
@@ -65,7 +68,7 @@ that brings in Rust a little at a time:
 The platform builds the crates from source; nothing is compiled here. Ask before deploying to a
 shared app: it replaces the live version for every player.
 
-1. Make the deploy script (it packs the three crates with the starters the app already runs:
+1. Make the deploy script (it packs the four crates with the starters the app already runs:
    `world`, `matchmaker`, `session`):
 
    ```powershell
@@ -76,7 +79,7 @@ shared app: it replaces the live version for every player.
    `manage_compute`, open the app, open DevTools (F12) > Console, and paste the contents of
    `hubs/deploy/out/deploy-<app id>.js`. It builds (about a minute), then deploys the next
    version, and logs `live: version N`.
-3. Check the app's **ck-exec** tab: six node types, version N.
+3. Check the app's **ck-exec** tab: seven node types, version N.
 
 To undo: the ck-exec tab's Versions list rolls back (`execActivateVersion`). Hubs keep their
 state across versions: a new version loads the old one's snapshots.
@@ -105,9 +108,11 @@ alone. Keep the two copies the same.
 | `rating` | `world` | none |
 | `rooms` | `world` | `room` |
 | `room` | `rooms` | `rooms`, `rating` |
+| `ranked` | `world` | `rating`, `rooms` |
 
 Only hubs whose `calls` list a type can reach its hub-only methods (`rating.record`,
-`rooms.update`, `room.open`, ...); the hubs also refuse them from players.
+`rating.ratings`, `rooms.create_ranked`, `rooms.update`, `room.open`, ...); the hubs also
+refuse them from players.
 
 ## Limits
 
@@ -116,5 +121,8 @@ Only hubs whose `calls` list a type can reach its hub-only methods (`rating.reco
 - The `rooms` directory is one hub for the whole app; split it by key (`rooms` of `chess`,
   `go`, ...) if it ever becomes the bottleneck. A room sends its changes to the directory that
   made it.
-- Any player can create a ranked room, so two accounts could trade wins. Rate through the
-  ranked matchmaker (not written yet) when that matters.
+- Any player can create a ranked room, so two accounts could trade wins. When that matters,
+  have players reach ranked rooms only through `ranked` queues (the game decides which it
+  offers; the hubs still take `ranked` from `rooms.create`).
+- A `ranked` queue holds at most 10,000 waiting players, and matches greedily once a second:
+  with parties of several sizes it can miss a combination that would fit.

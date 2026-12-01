@@ -66,6 +66,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ranked"
+version = "0.1.0"
+dependencies = [
+ "ckx-sdk",
+ "serde",
+]
+
+[[package]]
 name = "rating"
 version = "0.1.0"
 dependencies = [

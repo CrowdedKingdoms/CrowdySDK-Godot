@@ -1,0 +1,13 @@
+[package]
+name = "ranked"
+description = "Ranked matchmaking: a queue per rating pool that matches players by their rating hub ratings"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+ckx-sdk = "0.15.0"
+serde = { version = "1", features = ["derive"] }

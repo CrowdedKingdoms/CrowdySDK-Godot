@@ -3,7 +3,7 @@
     Makes the console script that deploys the app's hubs (see hubs/README.md).
 
 .DESCRIPTION
-    Packs the rating, rooms and room crates' sources and the manifest entries of their types
+    Packs the rating, rooms, room and ranked crates' sources and the manifest entries of their types
     into deploy.template.js, with a fresh 32-byte secret seed for each hub that draws random
     numbers. Writes hubs/deploy/out/deploy-<app id>.js, which git ignores: the seeds are secret.
 
@@ -44,10 +44,11 @@ $types = [ordered]@{
     rating = @{ kind = 'hub'; parent = 'world'; crate = 'rating'; client = $true }
     rooms  = @{ kind = 'hub'; parent = 'world'; crate = 'rooms'; client = $true; calls = @('room'); seed_b64 = New-Seed }
     room   = @{ kind = 'hub'; parent = 'rooms'; crate = 'room'; client = $true; calls = @('rooms', 'rating'); seed_b64 = New-Seed }
+    ranked = @{ kind = 'hub'; parent = 'world'; crate = 'ranked'; client = $true; calls = @('rating', 'rooms') }
 }
 
 $payload = @{
-    crates = @('rating', 'rooms', 'room' | ForEach-Object { Get-Crate $_ })
+    crates = @('rating', 'rooms', 'room', 'ranked' | ForEach-Object { Get-Crate $_ })
     types  = $types
 } | ConvertTo-Json -Depth 8 -Compress
 
