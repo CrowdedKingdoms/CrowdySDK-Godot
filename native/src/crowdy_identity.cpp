@@ -12,6 +12,7 @@
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 
+#include <string>
 #include <vector>
 
 using namespace godot;
@@ -41,6 +42,19 @@ Dictionary profile_of(const crowdy::graphql::Json &p_me) {
 	profile["age_bracket"] = to_godot(p_me["ageBracket"].asStringView());
 	profile["country"] = to_godot(p_me["country"].asStringView());
 	return profile;
+}
+
+// {<player id>: {gamertag, disambiguation}} from the platform's list of public profiles.
+Dictionary player_profiles_of(const crowdy::graphql::Json &p_profiles) {
+	Dictionary profiles;
+	for (std::size_t i = 0; i < p_profiles.size(); ++i) {
+		const crowdy::graphql::Json entry = p_profiles.at(i);
+		Dictionary profile;
+		profile["gamertag"] = to_godot(entry["gamertag"].asStringView());
+		profile["disambiguation"] = to_godot(entry["disambiguation"].asStringView());
+		profiles[entry["userId"].asBigInt()] = profile;
+	}
+	return profiles;
 }
 
 Array documents_of(const std::vector<crowdy::domains::LegalDocument> &p_documents) {
@@ -126,6 +140,19 @@ Ref<CrowdyRequest> CrowdyIdentity::fetch_profile() {
 	auto [id, request] = requests.create();
 	client->users().meAsync([this, id](GraphQLOutcome p_outcome) {
 		requests.resolve(id, p_outcome.ok() ? CrowdyResult::success(profile_of(p_outcome.data)) : CrowdyResult::failure_from(p_outcome));
+	});
+	return request;
+}
+
+Ref<CrowdyRequest> CrowdyIdentity::fetch_player_profiles(const PackedInt64Array &p_players) {
+	auto [id, request] = requests.create();
+	std::vector<std::string> user_ids;
+	user_ids.reserve(p_players.size());
+	for (int64_t i = 0; i < p_players.size(); ++i) {
+		user_ids.push_back(std::to_string(p_players[i]));
+	}
+	client->users().playerProfilesAsync(user_ids, [this, id](GraphQLOutcome p_outcome) {
+		requests.resolve(id, p_outcome.ok() ? CrowdyResult::success(player_profiles_of(p_outcome.data)) : CrowdyResult::failure_from(p_outcome));
 	});
 	return request;
 }
@@ -227,6 +254,7 @@ void CrowdyIdentity::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("register_user", "email", "password", "gamertag"), &CrowdyIdentity::register_user, DEFVAL(String()));
 	ClassDB::bind_method(D_METHOD("sign_out"), &CrowdyIdentity::sign_out);
 	ClassDB::bind_method(D_METHOD("fetch_profile"), &CrowdyIdentity::fetch_profile);
+	ClassDB::bind_method(D_METHOD("fetch_player_profiles", "players"), &CrowdyIdentity::fetch_player_profiles);
 
 	ClassDB::bind_method(D_METHOD("resend_confirmation_email", "email"), &CrowdyIdentity::resend_confirmation_email);
 	ClassDB::bind_method(D_METHOD("request_password_reset", "email"), &CrowdyIdentity::request_password_reset);

@@ -101,6 +101,7 @@ Created with `CrowdyIdentity.create(api_url, persist_session)`; `Crowdy.identity
 | `register_user(email, password, gamertag = "")` | `{user_id, email, gamertag}` |
 | `sign_out()` | — (the local session ends immediately) |
 | `fetch_profile()` | `{user_id, email, gamertag, disambiguation, is_confirmed, age_bracket, country}` |
+| `fetch_player_profiles(players: PackedInt64Array)` | Other players' public names, to show instead of ids: `{<player id>: {gamertag, disambiguation}}` for up to 100 players (ids with no account are left out; none answers `{}` without a request). A player id is the platform user id (`Crowdy.kit.get_player_id()`, the ids in rooms, invites and queues). |
 | `resend_confirmation_email(email)` | — |
 | `request_password_reset(email)` | — |
 | `fetch_legal_documents(app_id = "")` | Array of `{document_id, version, title, url, app_id}`: the platform's, plus the app's own when `app_id` is given |
@@ -322,8 +323,9 @@ Signal: `board_changed(board)`.
 | `list(filter := {}) -> CrowdyRequest` | Public rooms: `filter` takes `game`, `phase` (`lobby`, `playing`), `open` (has a free seat), `limit`, `after` (the last key of the previous page). Answers `{rooms, next}`. |
 | `find(code: String) -> CrowdyRequest` | The room an invite code names (case does not matter): `{key, game, visibility}`. Refusal: `not_found`. |
 | `decline(room: String) -> CrowdyRequest` | Declines an invite. |
+| `find_player(gamertag: String, disambiguation := "") -> CrowdyRequest` | Players to invite by gamertag (whole, any case; the disambiguation narrows it down): `{players: [{player, gamertag, disambiguation}]}`, at most 10, empty when nobody matches. Only players whose game has called `watch_invites()` once can be found. |
 | `watch() -> CrowdyRequest`, `get_rooms() -> Array` | Mirrors the public listing (`rooms` topic). Private rooms are never listed. |
-| `watch_invites() -> CrowdyRequest`, `get_invites() -> Array` | The player's own invites, `{room, game, name, from, role, at}` (`role` is `player` or `spectator`), read again whenever the hub says they changed. |
+| `watch_invites() -> CrowdyRequest`, `get_invites() -> Array` | The player's own invites, `{room, game, name, from, role, at}` (`role` is `player` or `spectator`), read again whenever the hub says they changed. It also lists the player under their gamertag, so others can `find_player()` them. |
 | `unwatch()` | Stops both. |
 
 Signals: `rooms_changed(rooms)`, `invites_changed(invites)`.
@@ -392,7 +394,9 @@ var created: CrowdyResult = await Crowdy.kit.rooms().create(
 var room := Crowdy.kit.room(created.data.key)
 room.state_changed.connect(_show_room)
 await room.watch().completed
-await room.invite(friend_id).completed
+var found: CrowdyResult = await Crowdy.kit.rooms().find_player("Ada").completed
+if found.ok and found.data.players.size() == 1:  # several: let the player pick by disambiguation
+	await room.invite(int(found.data.players[0].player)).completed
 await room.invite(viewer_id, true).completed
 
 # The friend, elsewhere: accept from the invite list.

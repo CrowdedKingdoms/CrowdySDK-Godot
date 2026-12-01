@@ -86,6 +86,18 @@ listing `rooms().watch()` / `get_rooms()`. Invites arrive in `rooms().watch_invi
 A room goes `lobby` → `playing` → `finished`, and `closed` once everyone has left or it sat idle
 (10 minutes by default). In `playing`, a player who leaves resigns.
 
+## Player names
+
+Rooms, invites and queues carry player ids. Show gamertags instead, and invite by gamertag:
+
+```gdscript
+# Names for everyone in the room (up to 100 ids a call): {id: {gamertag, disambiguation}}.
+var names: CrowdyResult = await Crowdy.identity.fetch_player_profiles(
+		PackedInt64Array(room.get_state().players)).completed
+# A friend by gamertag: the directory finds players whose game watches its invites.
+var found: CrowdyResult = await Crowdy.kit.rooms().find_player("Ada").completed
+```
+
 ## Moves and turns
 
 ```gdscript
