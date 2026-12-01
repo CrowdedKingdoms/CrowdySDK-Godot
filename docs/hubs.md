@@ -83,6 +83,10 @@ ratings, expires_in_ms}`, or `{state: "matched", session}` (kept 10 minutes).
   `window` (100: how far apart ratings may be when a player starts waiting), `widen_per_s`
   (10), `window_max` (1000), and the `directory` that makes the rooms (`main`). There is no
   `configure` call.
+- **Player count from the name.** A queue whose name ends in `-<n>p`, `n` from 2 to 64
+  (`ludo:casual-4p`), matches `n` players, with its game's other settings; an entry for the
+  whole queue still wins. The queue is also the rating pool, so each player count keeps its own
+  ratings, and the room it makes has exactly `n` seats.
 - **Matching**, once a second: the oldest ticket first, with the tickets closest to its
   rating, while every ticket in the match accepts the spread between the lowest and highest
   rating in it (its window: `window + widen_per_s × seconds waited`, at most `window_max`).

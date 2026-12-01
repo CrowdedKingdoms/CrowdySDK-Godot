@@ -265,7 +265,8 @@ Any player can create a ranked room, so friends could trade wins. For a ladder t
 match players with the `ranked` queue instead: `Crowdy.kit.ranked_queue("<game>:<queue>")`.
 It reads every player's rating from the `rating` hub (whatever the client sends is ignored),
 matches players of close ratings, and once everyone accepts it creates a ranked room reserved
-for them; `matched` gives that room's key.
+for them; `matched` gives that room's key. A match has 2 players; name the pool
+`<game>:<queue>-<n>p` (`ludo:casual-4p`) for `n` players, 2 to 64.
 
 ```gdscript
 var queue := Crowdy.kit.ranked_queue("checkers:ranked")

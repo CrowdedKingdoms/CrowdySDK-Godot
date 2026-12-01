@@ -296,7 +296,8 @@ run in the game, which checks every move it receives (or in a hub written for th
 the app's `ranked` hub, used as above, with three differences: it takes each player's rating
 from the `rating` hub and ignores the one sent with `join()`, a proposal's place carries each
 player's `ratings`, and `matched` gives the key of a ranked room reserved for the matched players
-(open it with `room(key)` and `join()`). A room created with `ranked` is rated the same way,
+(open it with `room(key)` and `join()`). A match has 2 players, or `n` for a pool named
+`...-<n>p` (`ludo:casual-4p`, 2 to 64). A room created with `ranked` is rated the same way,
 but anyone can create one. Players never set ratings: the `room` hub reports the result, and
 the `rating` hub moves both sides' ratings (Elo).
 
