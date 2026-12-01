@@ -37,7 +37,7 @@ not reload the library while running. The extension targets the Godot 4.7 API
 | File | Godot class or role |
 |---|---|
 | `register_types.cpp` | Entry point: registers the classes below. |
-| `crowdy_identity.*` | `CrowdyIdentity`: sign-in, the gates a new account passes, app-token mint. |
+| `crowdy_identity.*` | `CrowdyIdentity`: sign-in (password, emailed link, social), the gates a new account passes, account management (gamertag, password, linked sign-ins, sessions, deletion), app-token mint. |
 | `crowdy_game_session.*` | `CrowdyGameSession`: the realtime session (CrowdyCPP's `startGameSession` and `WorldSession`) as signals, voxel edits sent, heard and read, and proximity voice sent and received. |
 | `voice_chat.*` | `VoiceChat` (not a Godot class): Godot audio to Opus voice packets and back, with CrowdyCPP's voice convention (packetizer, jitter buffer). |
 | `crowdy_request.*`, `crowdy_result.*` | `CrowdyRequest` (awaitable) and `CrowdyResult`; `PendingRequests` tracks a class's open requests. |

@@ -80,6 +80,65 @@ The platform checks every app-token mint. Branch on `error_code`:
 
 Record acceptance only after the player accepted the documents in your UI.
 
+## Other ways to sign in
+
+Besides email and password, the platform signs players in with an emailed one-time link
+(passwordless) and with social providers. Each answers the same `{user_id, email, gamertag}` as
+`sign_in()` and keeps the player signed in the same way; the account gates above apply to all
+of them.
+
+- **Emailed link.** `request_sign_in_link(email, redirect_uri)` emails a link that opens
+  `redirect_uri` (an origin the platform allows for the app; the platform's own sign-in page when
+  empty) with a one-time token. The game passes that token to `complete_sign_in_link(token)`, so
+  it needs a page at `redirect_uri` that hands the token to the game (or shows it for the player
+  to paste). The link creates the account on the first sign-in.
+- **Social providers.** Show a button for each provider `fetch_sign_in_providers()` lists, never a
+  fixed list: on 2026-12-01 the dev and prod platforms listed none, so social sign-in could not
+  be tried yet. `start_social_sign_in(provider, redirect_uri)` answers the provider's
+  `authorize_url` and a `state`; open the URL (`OS.shell_open()`). The provider sends the player's
+  browser back to `redirect_uri` with a `code` and the same `state`, which the game passes to
+  `complete_social_sign_in(provider, code, state)`. `redirect_uri` must be a callback registered
+  for the app, and the game must receive what arrives there: a desktop game usually listens on a
+  loopback address (`http://127.0.0.1:<port>/callback`) with a `TCPServer`, a mobile game uses its
+  own URL scheme. Whether the platform accepts a loopback callback for an app is for the app's
+  admins to set up and was not tried.
+- **Adding a way to sign in.** A signed-in player adds a social sign-in with the same start, then
+  `link_identity(provider, code, state)` instead of `complete_social_sign_in()`, and a password
+  with `set_password()`. `fetch_linked_identities()` lists them and `unlink_identity()` removes one.
+
+## Managing the account
+
+Each of these needs the player signed in (`is_signed_in()`), and refuses with `UNAUTHENTICATED`
+once the session has expired.
+
+- **Gamertag.** `change_gamertag(gamertag, disambiguation)` sets the name other players see. A
+  gamertag is 1 to 64 characters, its disambiguation at most 128, and the pair is unique on the
+  platform: a change to a pair another player has is refused, so offer a disambiguation. An empty disambiguation is a name with none. The platform keeps the old names'
+  history. Rooms find players by the name they had when their game last called
+  `Crowdy.kit.rooms().watch_invites()`, so call it again after a change.
+- **Password.** `change_password(current, new)` refuses with `INVALID_CURRENT_PASSWORD` for a
+  wrong current password and `PASSWORD_NOT_SET` for an account without one (use
+  `set_password()`, which refuses `PASSWORD_ALREADY_SET` the other way round). Neither signs the
+  player out: treat them as typing mistakes, not as an expired session. A forgotten password goes
+  through `request_password_reset(email)` and the emailed page.
+- **Sessions.** `sign_out()` ends this device's session; `sign_out_everywhere()` ends all of
+  them, for a player who thinks someone else has their account. Running game sessions stop with
+  them: call `Crowdy.session.stop()` after either.
+- **Deleting the account.** `delete_account()` closes the account at once and erases its player
+  data within minutes: the profile, sign-ins, hubs' data, contacts and blocks, memberships.
+  Purchases, billing and legal records stay, and world edits stay under an anonymous id. It cannot
+  be undone: ask the player to confirm, and stop the session afterwards.
+
+```gdscript
+func _on_rename_pressed() -> void:
+	var result: CrowdyResult = await Crowdy.identity.change_gamertag(name_edit.text, tag_edit.text).completed
+	if not result.ok:
+		status.text = result.error_message  # taken: suggest a disambiguation
+		return
+	status.text = "You are now %s" % result.data.gamertag
+	if Crowdy.kit.is_started():
+		Crowdy.kit.rooms().watch_invites()  # findable under the new name
+
 ## API
 
 ### `Crowdy` (autoload)
@@ -100,7 +159,20 @@ Created with `CrowdyIdentity.create(api_url, persist_session)`; `Crowdy.identity
 | `sign_in(email, password)` | `{user_id, email, gamertag}` |
 | `register_user(email, password, gamertag = "")` | `{user_id, email, gamertag}` |
 | `sign_out()` | — (the local session ends immediately) |
+| `sign_out_everywhere()` | — Ends every session of the account, on every device, and every app token minted from one; this one ends too. |
+| `fetch_sign_in_providers()` | `PackedStringArray` of the social providers the platform has enabled (`google`, `apple`, `discord`); empty when none is. See [Other ways to sign in](#other-ways-to-sign-in). |
+| `start_social_sign_in(provider, redirect_uri)` | `{authorize_url, state}`: open `authorize_url` in the browser. |
+| `complete_social_sign_in(provider, code, state)` | `{user_id, email, gamertag}`, signed in. Creates the account on the first sign-in. |
+| `request_sign_in_link(email, redirect_uri = "")` | — Emails a one-time sign-in link (creating the account on first sign-in). Succeeds whether or not the address has an account. |
+| `complete_sign_in_link(token)` | `{user_id, email, gamertag}`, signed in with the link's one-time token. |
 | `fetch_profile()` | `{user_id, email, gamertag, disambiguation, is_confirmed, age_bracket, country}` |
+| `change_gamertag(gamertag, disambiguation = "")` | `{gamertag, disambiguation}`. See [Managing the account](#managing-the-account). |
+| `change_password(current_password, new_password)` | — Every other session of the account ends; this one stays. |
+| `set_password(password)` | — Adds a password to an account made by an emailed link or a social provider. |
+| `fetch_linked_identities()` | Array of `{identity_id, provider, email, email_verified, created_at, last_sign_in_at}`: the ways the player signs in (`provider` is a social provider, `email` for links or `password`). |
+| `link_identity(provider, code, state)` | The new `{identity_id, ...}`: adds a social sign-in to the signed-in account, from a `start_social_sign_in()` callback. |
+| `unlink_identity(identity_id)` | `true` once removed. The last way to sign in cannot be removed. |
+| `delete_account()` | — Deletes the account and erases its player data. Cannot be undone. |
 | `fetch_player_profiles(players: PackedInt64Array)` | Other players' public names, to show instead of ids: `{<player id>: {gamertag, disambiguation}}` for up to 100 players (ids with no account are left out; none answers `{}` without a request). A player id is the platform user id (`Crowdy.kit.get_player_id()`, the ids in rooms, invites and queues). |
 | `resend_confirmation_email(email)` | — |
 | `request_password_reset(email)` | — |
@@ -420,7 +492,8 @@ Signals: `state_changed(state)`, `event_received(event)` (the topic's `event` me
 CrowdyCPP has more than this extension exposes: the voxel grid store (`ChunkStore`: dense
 16 × 16 × 16 grids, loading them around the player, writing them back), grid claims, channel voice
 (party and guild), video, choosing whose voice a player receives (speaker lists), channel and
-team management, and social sign-in. Each fits as another class beside `CrowdyIdentity` and
+team management, and completing an emailed confirmation or password reset in the game
+(`confirmEmail`, `resetPassword`: the emailed pages do it). Each fits as another class beside `CrowdyIdentity` and
 `CrowdyGameSession`.
 
 Of the Game Kit, matchmaking, game sessions, ratings and rooms have classes; any other hub

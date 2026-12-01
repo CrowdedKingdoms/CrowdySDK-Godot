@@ -11,6 +11,7 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/packed_string_array.hpp>
 
 #include <string>
 #include <vector>
@@ -57,6 +58,19 @@ Dictionary player_profiles_of(const crowdy::graphql::Json &p_profiles) {
 	return profiles;
 }
 
+// A linked sign-in method, as myIdentities and linkIdentity answer it.
+Dictionary identity_of(const crowdy::graphql::Json &p_identity) {
+	Dictionary identity;
+	identity["identity_id"] = to_godot(p_identity["identityId"].asStringView());
+	// "google", "apple", "discord", "email" (emailed link) or "password".
+	identity["provider"] = to_godot(p_identity["provider"].asStringView());
+	identity["email"] = to_godot(p_identity["email"].asStringView());
+	identity["email_verified"] = p_identity["emailVerified"].asBool();
+	identity["created_at"] = to_godot(p_identity["createdAt"].asStringView());
+	identity["last_sign_in_at"] = to_godot(p_identity["lastLoginAt"].asStringView());
+	return identity;
+}
+
 Array documents_of(const std::vector<crowdy::domains::LegalDocument> &p_documents) {
 	Array documents;
 	for (const crowdy::domains::LegalDocument &document : p_documents) {
@@ -71,6 +85,11 @@ Array documents_of(const std::vector<crowdy::domains::LegalDocument> &p_document
 	}
 	return documents;
 }
+
+// The platform's limits on a gamertag and its disambiguation, checked first so a script learns of
+// a mistake without a round trip.
+constexpr int64_t MAX_GAMERTAG = 64;
+constexpr int64_t MAX_DISAMBIGUATION = 128;
 
 } // namespace
 
@@ -107,21 +126,33 @@ bool CrowdyIdentity::is_signed_in() const {
 	return client->authState().hasToken();
 }
 
+Ref<CrowdyRequest> CrowdyIdentity::fail(const String &p_code, const String &p_message) {
+	auto [id, request] = requests.create();
+	requests.resolve(id, CrowdyResult::failure(p_code, p_message));
+	return request;
+}
+
+std::function<void(GraphQLOutcome, crowdy::domains::AuthResponse)> CrowdyIdentity::signed_in(uint64_t p_id) {
+	return [this, p_id](GraphQLOutcome p_outcome, crowdy::domains::AuthResponse p_auth) {
+		requests.resolve(p_id, p_outcome.ok() ? CrowdyResult::success(user_of(p_auth)) : CrowdyResult::failure_from(p_outcome));
+	};
+}
+
+std::function<void(GraphQLOutcome, bool)> CrowdyIdentity::done(uint64_t p_id) {
+	return [this, p_id](GraphQLOutcome p_outcome, bool) {
+		requests.resolve(p_id, p_outcome.ok() ? CrowdyResult::success() : CrowdyResult::failure_from(p_outcome));
+	};
+}
+
 Ref<CrowdyRequest> CrowdyIdentity::sign_in(const String &p_email, const String &p_password) {
 	auto [id, request] = requests.create();
-	client->auth().loginAsync(to_std(p_email), to_std(p_password),
-			[this, id](GraphQLOutcome p_outcome, crowdy::domains::AuthResponse p_auth) {
-				requests.resolve(id, p_outcome.ok() ? CrowdyResult::success(user_of(p_auth)) : CrowdyResult::failure_from(p_outcome));
-			});
+	client->auth().loginAsync(to_std(p_email), to_std(p_password), signed_in(id));
 	return request;
 }
 
 Ref<CrowdyRequest> CrowdyIdentity::register_user(const String &p_email, const String &p_password, const String &p_gamertag) {
 	auto [id, request] = requests.create();
-	client->auth().registerUserAsync(to_std(p_email), to_std(p_password), to_std(p_gamertag),
-			[this, id](GraphQLOutcome p_outcome, crowdy::domains::AuthResponse p_auth) {
-				requests.resolve(id, p_outcome.ok() ? CrowdyResult::success(user_of(p_auth)) : CrowdyResult::failure_from(p_outcome));
-			});
+	client->auth().registerUserAsync(to_std(p_email), to_std(p_password), to_std(p_gamertag), signed_in(id));
 	return request;
 }
 
@@ -129,10 +160,79 @@ Ref<CrowdyRequest> CrowdyIdentity::sign_out() {
 	auto [id, request] = requests.create();
 	// The request carries the session token from the moment it is built, so the local session
 	// ends now whatever the server answers.
-	client->auth().logoutAsync([this, id](GraphQLOutcome p_outcome, bool) {
+	client->auth().logoutAsync(done(id));
+	client->authState().clearToken();
+	return request;
+}
+
+Ref<CrowdyRequest> CrowdyIdentity::sign_out_everywhere() {
+	auto [id, request] = requests.create();
+	client->auth().logoutAllDevicesAsync([this, id](GraphQLOutcome p_outcome, bool) {
+		if (!p_outcome.ok()) {
+			requests.resolve(id, CrowdyResult::failure_from(p_outcome));
+			return;
+		}
+		// The platform deleted this session's token with the others.
+		client->authState().clearToken();
+		requests.resolve(id, CrowdyResult::success());
+	});
+	return request;
+}
+
+Ref<CrowdyRequest> CrowdyIdentity::fetch_sign_in_providers() {
+	auto [id, request] = requests.create();
+	client->auth().availableLoginProvidersAsync([this, id](GraphQLOutcome p_outcome, std::vector<std::string> p_providers) {
+		if (!p_outcome.ok()) {
+			requests.resolve(id, CrowdyResult::failure_from(p_outcome));
+			return;
+		}
+		PackedStringArray providers;
+		for (const std::string &provider : p_providers) {
+			providers.push_back(to_godot(provider));
+		}
+		requests.resolve(id, CrowdyResult::success(providers));
+	});
+	return request;
+}
+
+Ref<CrowdyRequest> CrowdyIdentity::start_social_sign_in(const String &p_provider, const String &p_redirect_uri) {
+	if (p_provider.strip_edges().is_empty() || p_redirect_uri.strip_edges().is_empty()) {
+		return fail("INVALID_ARGUMENT", "start_social_sign_in() needs a provider from fetch_sign_in_providers() and a redirect URI registered for the app.");
+	}
+	auto [id, request] = requests.create();
+	client->auth().socialLoginStartAsync(to_std(p_provider.strip_edges()), to_std(p_redirect_uri.strip_edges()), [this, id](GraphQLOutcome p_outcome) {
+		if (!p_outcome.ok()) {
+			requests.resolve(id, CrowdyResult::failure_from(p_outcome));
+			return;
+		}
+		Dictionary start;
+		start["authorize_url"] = to_godot(p_outcome.data["authorizeUrl"].asStringView());
+		start["state"] = to_godot(p_outcome.data["state"].asStringView());
+		requests.resolve(id, CrowdyResult::success(start));
+	});
+	return request;
+}
+
+Ref<CrowdyRequest> CrowdyIdentity::complete_social_sign_in(const String &p_provider, const String &p_code, const String &p_state) {
+	auto [id, request] = requests.create();
+	client->auth().socialLoginCompleteAsync(to_std(p_provider.strip_edges()), to_std(p_code), to_std(p_state), signed_in(id));
+	return request;
+}
+
+Ref<CrowdyRequest> CrowdyIdentity::request_sign_in_link(const String &p_email, const String &p_redirect_uri) {
+	auto [id, request] = requests.create();
+	client->auth().requestLoginLinkAsync(to_std(p_email.strip_edges()), to_std(p_redirect_uri.strip_edges()), [this, id](GraphQLOutcome p_outcome) {
 		requests.resolve(id, p_outcome.ok() ? CrowdyResult::success() : CrowdyResult::failure_from(p_outcome));
 	});
-	client->authState().clearToken();
+	return request;
+}
+
+Ref<CrowdyRequest> CrowdyIdentity::complete_sign_in_link(const String &p_token) {
+	if (p_token.strip_edges().is_empty()) {
+		return fail("INVALID_ARGUMENT", "complete_sign_in_link() needs the token of the emailed link.");
+	}
+	auto [id, request] = requests.create();
+	client->auth().completeLoginLinkAsync(to_std(p_token.strip_edges()), signed_in(id));
 	return request;
 }
 
@@ -157,19 +257,99 @@ Ref<CrowdyRequest> CrowdyIdentity::fetch_player_profiles(const PackedInt64Array 
 	return request;
 }
 
+Ref<CrowdyRequest> CrowdyIdentity::change_gamertag(const String &p_gamertag, const String &p_disambiguation) {
+	const String gamertag = p_gamertag.strip_edges();
+	const String disambiguation = p_disambiguation.strip_edges();
+	if (gamertag.is_empty() || gamertag.length() > MAX_GAMERTAG) {
+		return fail("INVALID_ARGUMENT", "A gamertag is 1 to 64 characters.");
+	}
+	if (disambiguation.length() > MAX_DISAMBIGUATION) {
+		return fail("INVALID_ARGUMENT", "A disambiguation is at most 128 characters.");
+	}
+	auto [id, request] = requests.create();
+	client->users().updateGamertagAsync(to_std(gamertag), to_std(disambiguation), [this, id](GraphQLOutcome p_outcome) {
+		if (!p_outcome.ok()) {
+			requests.resolve(id, CrowdyResult::failure_from(p_outcome));
+			return;
+		}
+		Dictionary handle;
+		handle["gamertag"] = to_godot(p_outcome.data["gamertag"].asStringView());
+		handle["disambiguation"] = to_godot(p_outcome.data["disambiguation"].asStringView());
+		requests.resolve(id, CrowdyResult::success(handle));
+	});
+	return request;
+}
+
+Ref<CrowdyRequest> CrowdyIdentity::change_password(const String &p_current_password, const String &p_new_password) {
+	auto [id, request] = requests.create();
+	client->auth().changePasswordAsync(to_std(p_current_password), to_std(p_new_password), done(id));
+	return request;
+}
+
+Ref<CrowdyRequest> CrowdyIdentity::set_password(const String &p_password) {
+	auto [id, request] = requests.create();
+	client->auth().setInitialPasswordAsync(to_std(p_password), done(id));
+	return request;
+}
+
+Ref<CrowdyRequest> CrowdyIdentity::fetch_linked_identities() {
+	auto [id, request] = requests.create();
+	client->auth().myIdentitiesAsync([this, id](GraphQLOutcome p_outcome) {
+		if (!p_outcome.ok()) {
+			requests.resolve(id, CrowdyResult::failure_from(p_outcome));
+			return;
+		}
+		Array identities;
+		p_outcome.data.forEach([&identities](crowdy::graphql::Json p_identity) {
+			identities.push_back(identity_of(p_identity));
+		});
+		requests.resolve(id, CrowdyResult::success(identities));
+	});
+	return request;
+}
+
+Ref<CrowdyRequest> CrowdyIdentity::link_identity(const String &p_provider, const String &p_code, const String &p_state) {
+	auto [id, request] = requests.create();
+	client->auth().linkIdentityAsync(to_std(p_provider.strip_edges()), to_std(p_code), to_std(p_state), [this, id](GraphQLOutcome p_outcome) {
+		requests.resolve(id, p_outcome.ok() ? CrowdyResult::success(identity_of(p_outcome.data)) : CrowdyResult::failure_from(p_outcome));
+	});
+	return request;
+}
+
+Ref<CrowdyRequest> CrowdyIdentity::unlink_identity(const String &p_identity_id) {
+	if (p_identity_id.strip_edges().is_empty()) {
+		return fail("INVALID_ARGUMENT", "unlink_identity() needs an identity_id from fetch_linked_identities().");
+	}
+	auto [id, request] = requests.create();
+	client->auth().unlinkIdentityAsync(to_std(p_identity_id.strip_edges()), [this, id](GraphQLOutcome p_outcome, bool p_removed) {
+		requests.resolve(id, p_outcome.ok() ? CrowdyResult::success(p_removed) : CrowdyResult::failure_from(p_outcome));
+	});
+	return request;
+}
+
+Ref<CrowdyRequest> CrowdyIdentity::delete_account() {
+	auto [id, request] = requests.create();
+	client->users().deleteMyAccountAsync([this, id](GraphQLOutcome p_outcome, bool) {
+		if (!p_outcome.ok()) {
+			requests.resolve(id, CrowdyResult::failure_from(p_outcome));
+			return;
+		}
+		// Every session of the account ended with it.
+		client->authState().clearToken();
+		requests.resolve(id, CrowdyResult::success());
+	});
+	return request;
+}
+
 Ref<CrowdyRequest> CrowdyIdentity::resend_confirmation_email(const String &p_email) {
 	auto [id, request] = requests.create();
-	client->auth().resendConfirmationEmailAsync(to_std(p_email), [this, id](GraphQLOutcome p_outcome, bool) {
-		requests.resolve(id, p_outcome.ok() ? CrowdyResult::success() : CrowdyResult::failure_from(p_outcome));
-	});
+	client->auth().resendConfirmationEmailAsync(to_std(p_email), done(id));
 	return request;
 }
 
 Ref<CrowdyRequest> CrowdyIdentity::request_password_reset(const String &p_email) {
 	auto [id, request] = requests.create();
-	client->auth().requestPasswordResetAsync(to_std(p_email), [this, id](GraphQLOutcome p_outcome, bool) {
-		requests.resolve(id, p_outcome.ok() ? CrowdyResult::success() : CrowdyResult::failure_from(p_outcome));
-	});
+	client->auth().requestPasswordResetAsync(to_std(p_email), done(id));
 	return request;
 }
 
@@ -206,9 +386,7 @@ Ref<CrowdyRequest> CrowdyIdentity::accept_legal_documents(const String &p_app_id
 	consents.acceptLegal = true;
 	consents.appId = to_std(p_app_id.strip_edges());
 	consents.method = crowdy::gen::LegalAcceptanceMethod::IN_GAME;
-	client->auth().recordPlayerConsentsAsync(consents, [this, id](GraphQLOutcome p_outcome, bool) {
-		requests.resolve(id, p_outcome.ok() ? CrowdyResult::success() : CrowdyResult::failure_from(p_outcome));
-	});
+	client->auth().recordPlayerConsentsAsync(consents, done(id));
 	return request;
 }
 
@@ -253,8 +431,23 @@ void CrowdyIdentity::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("sign_in", "email", "password"), &CrowdyIdentity::sign_in);
 	ClassDB::bind_method(D_METHOD("register_user", "email", "password", "gamertag"), &CrowdyIdentity::register_user, DEFVAL(String()));
 	ClassDB::bind_method(D_METHOD("sign_out"), &CrowdyIdentity::sign_out);
+	ClassDB::bind_method(D_METHOD("sign_out_everywhere"), &CrowdyIdentity::sign_out_everywhere);
+
+	ClassDB::bind_method(D_METHOD("fetch_sign_in_providers"), &CrowdyIdentity::fetch_sign_in_providers);
+	ClassDB::bind_method(D_METHOD("start_social_sign_in", "provider", "redirect_uri"), &CrowdyIdentity::start_social_sign_in);
+	ClassDB::bind_method(D_METHOD("complete_social_sign_in", "provider", "code", "state"), &CrowdyIdentity::complete_social_sign_in);
+	ClassDB::bind_method(D_METHOD("request_sign_in_link", "email", "redirect_uri"), &CrowdyIdentity::request_sign_in_link, DEFVAL(String()));
+	ClassDB::bind_method(D_METHOD("complete_sign_in_link", "token"), &CrowdyIdentity::complete_sign_in_link);
+
 	ClassDB::bind_method(D_METHOD("fetch_profile"), &CrowdyIdentity::fetch_profile);
 	ClassDB::bind_method(D_METHOD("fetch_player_profiles", "players"), &CrowdyIdentity::fetch_player_profiles);
+	ClassDB::bind_method(D_METHOD("change_gamertag", "gamertag", "disambiguation"), &CrowdyIdentity::change_gamertag, DEFVAL(String()));
+	ClassDB::bind_method(D_METHOD("change_password", "current_password", "new_password"), &CrowdyIdentity::change_password);
+	ClassDB::bind_method(D_METHOD("set_password", "password"), &CrowdyIdentity::set_password);
+	ClassDB::bind_method(D_METHOD("fetch_linked_identities"), &CrowdyIdentity::fetch_linked_identities);
+	ClassDB::bind_method(D_METHOD("link_identity", "provider", "code", "state"), &CrowdyIdentity::link_identity);
+	ClassDB::bind_method(D_METHOD("unlink_identity", "identity_id"), &CrowdyIdentity::unlink_identity);
+	ClassDB::bind_method(D_METHOD("delete_account"), &CrowdyIdentity::delete_account);
 
 	ClassDB::bind_method(D_METHOD("resend_confirmation_email", "email"), &CrowdyIdentity::resend_confirmation_email);
 	ClassDB::bind_method(D_METHOD("request_password_reset", "email"), &CrowdyIdentity::request_password_reset);
