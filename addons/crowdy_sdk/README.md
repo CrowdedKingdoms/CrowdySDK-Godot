@@ -264,7 +264,7 @@ if settings.ok:
 
 CrowdyCPP's Game Kit ([docs](https://docs.crowdedkingdoms.com/game-kit/intro)): typed calls to
 the app's hubs on the platform's compute (ck-exec). The app must have the starter hubs deployed:
-`world`, `matchmaker` and `session`, by an org admin with `manage_compute` (the kit's
+`world`, `matchmaker` and `session` (and `leaderboard` for `CrowdyLeaderboard`), by an org admin with `manage_compute` (the kit's
 `topology.deploy`). The SDK calls them and does not deploy them. `Crowdy.start_session()` starts the kit with the session's client, so it signs in
 with the same app token and refreshes it with the session. It opens its own hub connection on
 the first call.
@@ -278,6 +278,7 @@ the first call.
 | `ranked_queue(pool) -> CrowdyMatchQueue` | The app's `ranked` queue for rating pool `pool` (`chess:ranked`): matches by the `rating` hub's ratings and hands out ranked rooms (see Ratings and rooms). One object per pool. |
 | `session(key) -> CrowdyKitSession` | The game session `key`, usually the one `CrowdyMatchQueue.matched` gave. One object per key. |
 | `ratings(pool) -> CrowdyRatings` | The Elo ratings of `pool`, usually a queue's name (`chess:ranked`). One object per pool. |
+| `leaderboard(name) -> CrowdyLeaderboard` | The board `name` of the `leaderboard` starter hub (`weekly`). One object per name. |
 | `rooms(directory := "main") -> CrowdyRoomDirectory` | Creates, lists and finds rooms, and holds the player's invites. One object per directory. |
 | `room(key) -> CrowdyRoom` | The room `key`: players, spectators, invites, turns and moves of one game. One object per key. |
 | `topic(node_type, key, topic) -> CrowdyHubTopic` | Mirrors a public topic of any hub, for the app's own hubs. One object per topic. |
@@ -340,6 +341,33 @@ if joined.ok:
 ```
 
 `demos/kit_match/match.gd` in this repository plays a whole match.
+
+### `CrowdyLeaderboard`
+
+A board of the app's `leaderboard` starter hub: scores ranked best first, in seasons the board's
+schedule rolls (a new season starts empty). Players only read boards. A score comes from a hub
+that decided it (a game hub calls the board's `submit` when a match ends); a player's own
+`submit` is refused, so a client cannot post a score it made up. The hub must be deployed with
+the app's other starters, and some hub of the app must submit to it: the `rating` and `room`
+hubs in this repository do not. Board settings (`keep`, `order`, `top_size`, `season_cron`,
+`max_entries`) are the developer's, not the game's.
+
+| Method | Description |
+|---|---|
+| `top(limit := 0, offset := 0) -> CrowdyRequest` | A page of the board from `offset`: Array of `{rank, player, score}`, best first. A `limit` of 0 is the board's top size. |
+| `around(radius := 5, player := 0) -> CrowdyRequest` | The entries ranked within `radius` of `player`, or of the player themself with 0: Array of `{rank, player, score}`. |
+| `me() -> CrowdyRequest` | The player's own `{rank, player, score}`, or null without a score this season. |
+| `season() -> CrowdyRequest` | `{season, started, entries, last}`: the season's number, its start (Unix milliseconds), how many players have a score, and `last`, which the starter fills from the season before (empty in the first season). |
+| `watch() -> CrowdyRequest`, `unwatch()`, `get_board() -> Dictionary` | Mirrors the public `board` topic: `{season, season_started, entries, top}`, `top` being the board's top entries. |
+
+Signal: `board_changed(board)`.
+
+```gdscript
+var weekly := Crowdy.kit.leaderboard("weekly")
+weekly.board_changed.connect(func(board: Dictionary) -> void: _show_top(board.top))
+await weekly.watch().completed
+var mine: CrowdyResult = await weekly.around(3).completed  # the player and three either side
+```
 
 ### Ratings and rooms
 
@@ -485,16 +513,17 @@ team management, social sign-in, and the app's safety-log notice a game shows wh
 recorded (`admin().apps().recording(appId)`). Each fits as another class beside
 `CrowdyIdentity` and `CrowdyGameSession`.
 
-Of the Game Kit, matchmaking, game sessions, ratings and rooms have classes; any other hub
+Of the Game Kit, matchmaking, game sessions, ratings, leaderboards and rooms have classes; any other hub
 (starter or the app's own) is reached with `CrowdyKit.call_hub()` and `CrowdyKit.topic()`.
 Not wrapped yet:
 
 - The developer paths: deploying the app's hubs (`topology()`), connecting as a developer, and
-  the admin endpoints (`MatchQueue::configure`, liveops `schedule`).
+  the admin endpoints (`MatchQueue::configure`, liveops `schedule`, a leaderboard's `submit`,
+  `configure` and `roll`).
 - A party member confirming a party (`MatchJoin::leader`), and a queue's public counts
   (`MatchQueue::counts()`, the `queue` topic).
 - Private state of other hubs (a hand of cards: `PrivateState`), except a room's and invites.
-- Typed classes for the other modules: the world and liveops, NPC areas and pets, leaderboards, card tables,
+- Typed classes for the other modules: the world and liveops, NPC areas and pets, card tables,
   tactics, encounters, minigames, instances, arenas, racing, territory, the economy (player,
   inventory, wallet, progression, achievements, quests, crafting, loot, production, markets,
   shops, trades), social (parties, guilds, chat), spectate, emotes and shard keys.

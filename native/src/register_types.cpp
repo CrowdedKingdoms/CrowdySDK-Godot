@@ -6,6 +6,7 @@
 #include "crowdy_identity.h"
 #include "crowdy_kit.h"
 #include "crowdy_kit_session.h"
+#include "crowdy_leaderboard.h"
 #include "crowdy_match_queue.h"
 #include "crowdy_ratings.h"
 #include "crowdy_request.h"
@@ -36,10 +37,11 @@ void initialize_crowdy_sdk(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(crowdy_godot::CrowdyGameSession);
 	GDREGISTER_CLASS(crowdy_godot::CrowdyKit);
 	GDREGISTER_CLASS(crowdy_godot::CrowdySafety);
-	// Handed out by CrowdyKit (queue(), session(), ratings(), rooms(), room(), topic()), one per name.
+	// Handed out by CrowdyKit (queue(), session(), ratings(), leaderboard(), rooms(), room(), topic()), one per name.
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyMatchQueue);
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyKitSession);
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyRatings);
+	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyLeaderboard);
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyRoomDirectory);
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyRoom);
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyHubTopic);
