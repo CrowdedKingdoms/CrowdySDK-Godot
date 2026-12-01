@@ -5,7 +5,7 @@ library in `addons/crowdy_sdk/bin/`. Change things here only to change what the 
 
 ```text
 native/
-├── src/                 The extension (C++). One class per file pair; see below.
+├── src/                 The extension (C++), grouped like CrowdyCPP's src/; see below.
 ├── third_party/
 │   ├── crowdycpp/       CrowdyCPP, the Crowded Kingdoms C++ SDK (submodule).
 │   └── godotcpp/        godot-cpp, Godot's C++ bindings (submodule).
@@ -34,13 +34,29 @@ not reload the library while running. The extension targets the Godot 4.7 API
 
 ## Source files
 
+`src/` is grouped by area the way CrowdyCPP groups its own sources, so a wrapper sits in the
+folder named after the CrowdyCPP part it wraps. One class per file pair. Includes name the folder
+from `src/`: `#include "core/conversions.h"`.
+
 | File | Godot class or role |
 |---|---|
 | `register_types.cpp` | Entry point: registers the classes below. |
-| `crowdy_identity.*` | `CrowdyIdentity`: sign-in (password, emailed link, social), the gates a new account passes, account management (gamertag, password, linked sign-ins, sessions, deletion), app-token mint. |
-| `crowdy_game_session.*` | `CrowdyGameSession`: the realtime session (CrowdyCPP's `startGameSession` and `WorldSession`) as signals, voxel edits sent, heard and read, and proximity voice sent and received. |
-| `voice_chat.*` | `VoiceChat` (not a Godot class): Godot audio to Opus voice packets and back, with CrowdyCPP's voice convention (packetizer, jitter buffer). |
+| **`core/`** | **Shared by every class.** |
 | `crowdy_request.*`, `crowdy_result.*` | `CrowdyRequest` (awaitable) and `CrowdyResult`; `PendingRequests` tracks a class's open requests. |
+| `conversions.*` | Strings, bytes, chunks, actor ids, hub data (Json/JVal and Variant) and error codes between CrowdyCPP and Godot. |
+| `client_config.*` | Transport and timeout settings every CrowdyCPP client uses. |
+| `background_call.h` | Runs one blocking call (connecting) on its own thread. |
+| **`domains/`** | **CrowdyCPP's GraphQL domains (`crowdy/domains/`).** |
+| `crowdy_identity.*` | `CrowdyIdentity`: sign-in (password, emailed link, social), the gates a new account passes, account management (gamertag, password, linked sign-ins, sessions, deletion), app-token mint. |
+| `crowdy_app_token.*` | `CrowdyAppToken`: the opaque token passed from identity to session. |
+| `crowdy_safety.*` | `CrowdySafety`: the player's safety controls in one app (CrowdyCPP's `client.safety()`) on the game session's client, as `CrowdyKit` uses it. |
+| `client_calls.h` | `ClientCalls` (not a Godot class): the GraphQL requests of an object that shares a client it does not own (`CrowdySafety`), held until its poll. |
+| **`session/`** | **The realtime session (`crowdy/session/`, `crowdy/game_session.hpp`).** |
+| `crowdy_game_session.*` | `CrowdyGameSession`: the realtime session (CrowdyCPP's `startGameSession` and `WorldSession`) as signals, voxel edits sent, heard and read, and proximity voice sent and received. |
+| `async_host_election.*` | Host election that does not block the main thread. |
+| **`media/`** | **Voice (`crowdy/media/`).** |
+| `voice_chat.*` | `VoiceChat` (not a Godot class): Godot audio to Opus voice packets and back, with CrowdyCPP's voice convention (packetizer, jitter buffer). |
+| **`kit/`** | **The Game Kit (`crowdy/kit/`).** |
 | `crowdy_kit.*` | `CrowdyKit`: CrowdyCPP's Game Kit over the game session's client. It owns the one `KitRuntime` (hub connection) every kit object shares, builds the `matchmaker`, `session` and `leaderboard` modules on it, hands out the classes below, and calls any hub (`call_hub`). |
 | `crowdy_match_queue.*` | `CrowdyMatchQueue`: one matchmaking queue (`MatchQueue`). |
 | `crowdy_kit_session.*` | `CrowdyKitSession`: one game session (`GameSessionHandle`). |
@@ -48,16 +64,11 @@ not reload the library while running. The extension targets the Godot 4.7 API
 | `crowdy_ratings.*` | `CrowdyRatings`: one pool of the `rating` hub (calls, and the `board` topic as a `HubState`). |
 | `crowdy_room_directory.*` | `CrowdyRoomDirectory`: the `rooms` hub (calls, the `rooms` topic, the player's invites as a `PrivateState`). |
 | `crowdy_room.*` | `CrowdyRoom`: one room of the `room` hub, its state a `PrivateState` read with `state`. |
-| `crowdy_safety.*` | `CrowdySafety`: the player's safety controls in one app (CrowdyCPP's `client.safety()`) on the game session's client, as `CrowdyKit` uses it. |
 | `crowdy_hub_topic.*` | `CrowdyHubTopic`: any hub's public topic (`HubState`). |
 | `hub_endpoint.h` | `HubEndpoint` (not a Godot class): one hub (node type, key) called by method name over the kit's runtime, with its `KitCalls`. |
-| `client_calls.h` | `ClientCalls` (not a Godot class): the GraphQL requests of an object that shares a client it does not own (`CrowdySafety`), held until its poll. |
 | `kit_calls.h` | `KitCalls` (not a Godot class): a kit object's requests and listener events, held until its poll. |
-| `crowdy_app_token.*` | `CrowdyAppToken`: the opaque token passed from identity to session. |
-| `async_host_election.*` | Host election that does not block the main thread. |
-| `background_call.h` | Runs one blocking call (connecting) on its own thread. |
-| `client_config.*` | Transport and timeout settings every CrowdyCPP client uses. |
-| `conversions.*` | Strings, bytes, chunks, actor ids, hub data (Json/JVal and Variant) and error codes between CrowdyCPP and Godot. |
+
+A new `.cpp` goes into the `add_library(crowdy_sdk ...)` list in `CMakeLists.txt`.
 
 ## Threading rules
 

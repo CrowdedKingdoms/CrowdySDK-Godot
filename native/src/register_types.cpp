@@ -1,19 +1,19 @@
 // GDExtension entry point: registers the classes scripts use.
 
-#include "crowdy_app_token.h"
-#include "crowdy_game_session.h"
-#include "crowdy_hub_topic.h"
-#include "crowdy_identity.h"
-#include "crowdy_kit.h"
-#include "crowdy_kit_session.h"
-#include "crowdy_leaderboard.h"
-#include "crowdy_match_queue.h"
-#include "crowdy_ratings.h"
-#include "crowdy_request.h"
-#include "crowdy_result.h"
-#include "crowdy_room.h"
-#include "crowdy_room_directory.h"
-#include "crowdy_safety.h"
+#include "core/crowdy_request.h"
+#include "core/crowdy_result.h"
+#include "domains/crowdy_app_token.h"
+#include "domains/crowdy_identity.h"
+#include "domains/crowdy_safety.h"
+#include "kit/crowdy_hub_topic.h"
+#include "kit/crowdy_kit.h"
+#include "kit/crowdy_kit_session.h"
+#include "kit/crowdy_leaderboard.h"
+#include "kit/crowdy_match_queue.h"
+#include "kit/crowdy_ratings.h"
+#include "kit/crowdy_room.h"
+#include "kit/crowdy_room_directory.h"
+#include "session/crowdy_game_session.h"
 
 #include <gdextension_interface.h>
 #include <godot_cpp/core/class_db.hpp>

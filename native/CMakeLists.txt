@@ -55,27 +55,32 @@ endif()
 # Extension
 # =============================================================================
 
+# Sources are grouped like CrowdyCPP's: core/ (shared by every class), domains/ (GraphQL
+# domains), session/ (the realtime session), media/ (voice) and kit/ (the Game Kit).
 add_library(crowdy_sdk SHARED
-    src/async_host_election.cpp
-    src/client_config.cpp
-    src/conversions.cpp
-    src/crowdy_app_token.cpp
-    src/crowdy_game_session.cpp
-    src/crowdy_hub_topic.cpp
-    src/crowdy_identity.cpp
-    src/crowdy_kit.cpp
-    src/crowdy_kit_session.cpp
-    src/crowdy_leaderboard.cpp
-    src/crowdy_match_queue.cpp
-    src/crowdy_ratings.cpp
-    src/crowdy_request.cpp
-    src/crowdy_result.cpp
-    src/crowdy_room.cpp
-    src/crowdy_room_directory.cpp
-    src/crowdy_safety.cpp
     src/register_types.cpp
-    src/voice_chat.cpp
+    src/core/client_config.cpp
+    src/core/conversions.cpp
+    src/core/crowdy_request.cpp
+    src/core/crowdy_result.cpp
+    src/domains/crowdy_app_token.cpp
+    src/domains/crowdy_identity.cpp
+    src/domains/crowdy_safety.cpp
+    src/session/async_host_election.cpp
+    src/session/crowdy_game_session.cpp
+    src/media/voice_chat.cpp
+    src/kit/crowdy_hub_topic.cpp
+    src/kit/crowdy_kit.cpp
+    src/kit/crowdy_kit_session.cpp
+    src/kit/crowdy_leaderboard.cpp
+    src/kit/crowdy_match_queue.cpp
+    src/kit/crowdy_ratings.cpp
+    src/kit/crowdy_room.cpp
+    src/kit/crowdy_room_directory.cpp
 )
+
+# Includes name the folder from src/: #include "core/conversions.h".
+target_include_directories(crowdy_sdk PRIVATE src)
 
 target_link_libraries(crowdy_sdk PRIVATE godot::cpp crowdy)
 
