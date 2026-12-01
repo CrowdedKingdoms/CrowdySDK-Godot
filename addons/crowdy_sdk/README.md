@@ -3,8 +3,9 @@
 Crowded Kingdoms accounts and realtime multiplayer for Godot 4.7, as a GDExtension over
 [CrowdyCPP](https://github.com/CrowdedKingdoms/CrowdyCPP) (v0.93). It wraps the native UDP
 replication client and CrowdyCPP's `WorldSession`, so a game gets presence, remote-actor tracking,
-events, text and voice chat and stored voxel state without writing netcode bookkeeping, and
-CrowdyCPP's Game Kit for matchmaking and turn-based game sessions run by the app's hubs.
+events, text and voice chat and stored voxel state without writing netcode bookkeeping,
+CrowdyCPP's Game Kit for matchmaking and turn-based game sessions run by the app's hubs, and
+the player's safety controls (contacts, blocks, reports, voice and video reach).
 
 ## Install
 
@@ -89,7 +90,8 @@ Record acceptance only after the player accepted the documents in your UI.
 | `identity: CrowdyIdentity` | The player's account. |
 | `session: CrowdyGameSession` | The realtime session; lives as long as the game, so connected signals survive restarts of the session. |
 | `kit: CrowdyKit` | The Game Kit: matchmaking, game sessions, ratings, rooms, and any hub of the app. Started by `start_session()`. |
-| `start_session(config: CrowdySessionConfig = null, app_id := "") -> CrowdyResult` | Mints an app token, starts `session`, then `kit`. A coroutine: `await` it. |
+| `safety: CrowdySafety` | The player's safety controls in the app: voice and video reach, contacts, blocks, reports. Started by `start_session()`. |
+| `start_session(config: CrowdySessionConfig = null, app_id := "") -> CrowdyResult` | Mints an app token, starts `session`, then `kit` and `safety`. A coroutine: `await` it. |
 
 ### `CrowdyIdentity`
 
@@ -168,7 +170,8 @@ Text and voice reach the players near the local actor; neither names its sender 
   sender and, for voice, the receiver too. A refused send arrives as `send_rejected` with
   `UNAUTHORIZED` and `send_kind` `text` or `voice`. Players under 18 have voice off by default,
   and a player's own voice settings (off, contacts, everyone) can refuse it as well: offer the
-  microphone only when sending is allowed, and show the refusal.
+  microphone only when sending is allowed (`Crowdy.safety.fetch_settings()`, see
+  [`CrowdySafety`](#crowdysafety)), and show the refusal.
 - The microphone needs Project Settings > Audio > Driver > **Enable Input**.
 
 #### Voxels
@@ -198,6 +201,64 @@ A `Resource` (create it in the FileSystem dock) with `chunk_size`, `send_rate_hz
 `keyframe_interval_ms`, `heartbeat_interval_ms`, `stale_after_ms`, `host_tracking`, `actor_id`,
 `connect_attempts` and `connect_timeout_ms`, each documented in the inspector.
 `world_to_chunk(position)` maps a world position to its chunk.
+
+### `CrowdySafety`
+
+The player's own safety controls in the app being played: who hears and sees them, their
+contacts, the players they blocked, a parent's consent to voice or video, and reports to the
+app's moderators. The realtime servers enforce all of it (blocks in both directions, the scopes
+on sending and receiving, the cap for players under 18), and a change reaches the player's live
+sessions within a second, so the game only offers the controls and shows the state.
+
+The calls need the app token: `Crowdy.start_session()` starts `Crowdy.safety` with the
+session's, and every call before that fails with `NOT_STARTED`. Players are named by their
+platform user id, the id `Crowdy.kit.get_player_id()`, rooms and queues use; show names with
+`Crowdy.identity.fetch_player_profiles()`.
+
+| Method | `data` on success |
+|---|---|
+| `start(session) -> Error`, `stop()`, `is_started() -> bool` | Like `CrowdyKit`'s. `stop()` fails open requests with `NOT_STARTED`. |
+| `fetch_settings()` | The player's voice and video settings, below. |
+| `set_settings(choices: Dictionary)` | Changes the player's choices, any of `voice_send`, `voice_receive`, `video_send`, `video_receive`, each a `Scope`; a key left out keeps its choice. Answers the new settings. |
+| `request_parental_consent(medium: Medium, parent_email)` | For a player under 18: the consent service emails the parent, and once they consent the medium opens up to `SCOPE_CONTACTS`. `{status: ConsentStatus}`. Refusals: `PARENTAL_CONSENT_UNAVAILABLE`, `RATE_LIMITED` (three requests an hour). |
+| `fetch_contacts()` | The accepted contacts, newest first: Array of `{player, accepted, created_at, accepted_at}`. |
+| `fetch_contact_requests()` | Requests waiting for an answer, incoming first: Array of `{player, incoming, created_at}`. |
+| `request_contact(player)` | Asks a player to be a contact: `{player, accepted, created_at, accepted_at}`, accepted at once when they had asked too. Refusals: `SOCIAL_LIMIT_REACHED`, `NOT_FOUND`. |
+| `accept_contact(player)` | Accepts their request; both are contacts. `NOT_FOUND` when they did not ask. |
+| `remove_contact(player)` | Removes a contact, declines their request or cancels the player's own. `true`, or `false` when there was nothing. |
+| `fetch_blocks()` | The blocked players, newest first: Array of `{player, created_at}`. |
+| `block_player(player)` | Nothing passes between the two players, either way, and any contact between them goes. The blocked player is not told. `{player, created_at}`. |
+| `unblock_player(player)` | Lifts the block (a removed contact does not come back). `true`, or `false` when there was none. |
+| `report_player(player, reason: ReportReason, details := "", occurred_at := "", actor_id := "")` | Reports a player to the app's moderators; the reported player is not told. `details` is the player's own words (at most 1,000 characters), `occurred_at` when it happened (ISO-8601, within the past year; empty is now), `actor_id` the reported player's actor in the session when known. The report covers both players' recorded sessions from 15 minutes before. `{report_id, filed_at}`. Refusal: `RATE_LIMITED` (20 reports an hour). |
+
+**Settings.** `fetch_settings()` and `set_settings()` answer `{is_minor, voice_send, voice_receive,
+video_send, video_receive, choices, voice_allowed, video_allowed, voice_consent, video_consent,
+updated_at}`. The four scopes are what the servers enforce: the player's choice, never more than
+`voice_allowed` / `video_allowed`. `choices` holds only what the player picked (a medium left at
+the default, everyone, has no key); a choice above what is allowed is kept and applies up to the
+cap, so a player can only ever lower what they send and receive. A player under 18 (`is_minor`)
+has voice and video at `SCOPE_OFF` until a parent consents (`voice_consent`, `video_consent`),
+then at most `SCOPE_CONTACTS`.
+
+Enums: `Scope` (`SCOPE_OFF`, `SCOPE_CONTACTS`, `SCOPE_EVERYONE`), `Medium` (`MEDIUM_VOICE`,
+`MEDIUM_VIDEO`), `ConsentStatus` (`CONSENT_REQUESTED`, `CONSENT_ALREADY_GRANTED`,
+`CONSENT_NOT_REQUIRED`: the last two send no email), `ReportReason` (`REASON_CHILD_SAFETY`,
+`REASON_HARASSMENT`, `REASON_SEXUAL_CONTENT`, `REASON_HATE`, `REASON_SELF_HARM`,
+`REASON_CHEATING`, `REASON_OTHER`).
+
+```gdscript
+# A "Mute and block" button on another player's name tag.
+func _on_block_pressed(player_id: int) -> void:
+	var result: CrowdyResult = await Crowdy.safety.block_player(player_id).completed
+	if not result.ok:
+		status.text = result.error_message
+
+# Voice only from contacts, and the microphone offered only when voice can be sent.
+var settings: CrowdyResult = await Crowdy.safety.set_settings(
+		{"voice_send": CrowdySafety.SCOPE_CONTACTS, "voice_receive": CrowdySafety.SCOPE_CONTACTS}).completed
+if settings.ok:
+	mic_button.visible = settings.data.voice_send != CrowdySafety.SCOPE_OFF
+```
 
 ### `CrowdyKit`
 
@@ -420,8 +481,9 @@ Signals: `state_changed(state)`, `event_received(event)` (the topic's `event` me
 CrowdyCPP has more than this extension exposes: the voxel grid store (`ChunkStore`: dense
 16 × 16 × 16 grids, loading them around the player, writing them back), grid claims, channel voice
 (party and guild), video, choosing whose voice a player receives (speaker lists), channel and
-team management, and social sign-in. Each fits as another class beside `CrowdyIdentity` and
-`CrowdyGameSession`.
+team management, social sign-in, and the app's safety-log notice a game shows while sessions are
+recorded (`admin().apps().recording(appId)`). Each fits as another class beside
+`CrowdyIdentity` and `CrowdyGameSession`.
 
 Of the Game Kit, matchmaking, game sessions, ratings and rooms have classes; any other hub
 (starter or the app's own) is reached with `CrowdyKit.call_hub()` and `CrowdyKit.topic()`.

@@ -71,6 +71,7 @@ add_library(crowdy_sdk SHARED
     src/crowdy_result.cpp
     src/crowdy_room.cpp
     src/crowdy_room_directory.cpp
+    src/crowdy_safety.cpp
     src/register_types.cpp
     src/voice_chat.cpp
 )
