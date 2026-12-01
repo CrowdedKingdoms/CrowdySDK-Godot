@@ -1,0 +1,13 @@
+[package]
+name = "room"
+description = "One game room from lobby to result: seats, turns, hidden piles, counters and dice"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+ckx-sdk = "0.15.0"
+serde = { version = "1", features = ["derive"] }

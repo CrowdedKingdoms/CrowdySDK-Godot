@@ -14,8 +14,30 @@ using namespace godot;
 
 namespace crowdy_godot {
 
+namespace {
+
+// The starter hubs' node types, as CrowdyCPP's GameKitNodeTypes names them.
+const char *const MATCHMAKER_NODE = "matchmaker";
+const char *const SESSION_NODE = "session";
+// The app's ranked matchmaker (hubs/ranked), keyed by rating pool.
+const char *const RANKED_NODE = "ranked";
+
+// The values of a map of kit objects, copied first: a script reacting to a signal may ask for
+// another object, which changes the map.
+template <typename Map>
+auto values_of(const Map &p_map) {
+	std::vector<typename Map::mapped_type> values;
+	values.reserve(p_map.size());
+	for (const auto &[name, object] : p_map) {
+		values.push_back(object);
+	}
+	return values;
+}
+
+} // namespace
+
 CrowdyKit::~CrowdyKit() {
-	// Scripts may hold queues and sessions longer than the kit: they must not keep pointers into it.
+	// Scripts may hold kit objects longer than the kit: they must not keep pointers into it.
 	stop();
 }
 
@@ -31,20 +53,40 @@ Error CrowdyKit::start(const Ref<CrowdyGameSession> &p_session) {
 	stop();
 
 	client = game.client;
-	crowdy::kit::GameKitOptions options;
-	// Matches the session hub's turns to this player (is_my_turn()).
-	options.runtime.playerId = game.token.userId;
-	kit = crowdy::kit::makeKit(*client, game.token.appId, nullptr, std::move(options));
+	crowdy::kit::KitRuntimeOptions options;
+	// Matches turns and `changed` messages to this player (is_my_turn(), rooms, invites).
+	options.playerId = game.token.userId;
+	// The runtime makeKit() would make, kept here so every kit object can share it.
+	runtime = std::make_shared<crowdy::kit::KitRuntime>(game.token.appId, &client->exec(),
+			client->graphqlClient().dispatcher(), std::move(options));
+	matchmaking = std::make_unique<crowdy::kit::MatchmakingKit>(runtime, MATCHMAKER_NODE);
+	ranked_matchmaking = std::make_unique<crowdy::kit::MatchmakingKit>(runtime, RANKED_NODE);
+	sessions_kit = std::make_unique<crowdy::kit::SessionsKit>(runtime, SESSION_NODE);
 	player_id = crowdy::graphql::parseBigInt(game.token.userId).value_or(0);
 	if (player_id == 0) {
-		WARN_PRINT("The app token names no player: CrowdyKitSession.is_my_turn() stays false.");
+		WARN_PRINT("The app token names no player: is_my_turn() and CrowdyRoom.get_role() stay empty.");
 	}
 
 	for (auto &[name, queue] : queues) {
-		queue->attach(kit->matchmaking().queue(name));
+		queue->attach(matchmaking->queue(name));
+	}
+	for (auto &[pool, queue] : ranked_queues) {
+		queue->attach(ranked_matchmaking->queue(pool));
 	}
 	for (auto &[key, session] : sessions) {
-		session->attach(kit->sessions().open(key));
+		session->attach(sessions_kit->open(key));
+	}
+	for (auto &[name, pool] : pools) {
+		pool->attach(runtime);
+	}
+	for (auto &[name, directory] : directories) {
+		directory->attach(runtime);
+	}
+	for (auto &[key, room] : room_objects) {
+		room->attach(runtime, player_id);
+	}
+	for (auto &[id, topic] : topics) {
+		topic->attach(runtime);
 	}
 	return OK;
 }
@@ -53,10 +95,34 @@ void CrowdyKit::stop() {
 	for (auto &[name, queue] : queues) {
 		queue->detach();
 	}
+	for (auto &[pool, queue] : ranked_queues) {
+		queue->detach();
+	}
 	for (auto &[key, session] : sessions) {
 		session->detach();
 	}
-	kit.reset();
+	for (auto &[name, pool] : pools) {
+		pool->detach();
+	}
+	for (auto &[name, directory] : directories) {
+		directory->detach();
+	}
+	for (auto &[key, room] : room_objects) {
+		room->detach();
+	}
+	for (auto &[id, topic] : topics) {
+		topic->detach();
+	}
+	calls.cancel_all("NOT_STARTED", "Crowdy.kit was stopped before the hub answered.");
+	// As GameKitClient does: close the runtime (its queued callbacks run once, into inboxes
+	// already replaced), then drop the modules and the runtime.
+	if (runtime) {
+		runtime->close();
+	}
+	sessions_kit.reset();
+	ranked_matchmaking.reset();
+	matchmaking.reset();
+	runtime.reset();
 	client.reset();
 	player_id = 0;
 }
@@ -70,32 +136,53 @@ void CrowdyKit::poll() {
 	if (client) {
 		client->poll();
 	}
-	// Taken first: a script reacting to a signal may ask for another queue or session.
-	std::vector<Ref<CrowdyMatchQueue>> polled_queues;
-	for (const auto &[name, queue] : queues) {
-		polled_queues.push_back(queue);
-	}
-	std::vector<Ref<CrowdyKitSession>> polled_sessions;
-	for (const auto &[key, session] : sessions) {
-		polled_sessions.push_back(session);
-	}
-	for (const Ref<CrowdyMatchQueue> &queue : polled_queues) {
+	for (const Ref<CrowdyMatchQueue> &queue : values_of(queues)) {
 		queue->flush();
 	}
-	for (const Ref<CrowdyKitSession> &session : polled_sessions) {
+	for (const Ref<CrowdyMatchQueue> &queue : values_of(ranked_queues)) {
+		queue->flush();
+	}
+	for (const Ref<CrowdyKitSession> &session : values_of(sessions)) {
 		session->flush();
 	}
+	for (const Ref<CrowdyRatings> &pool : values_of(pools)) {
+		pool->flush();
+	}
+	for (const Ref<CrowdyRoomDirectory> &directory : values_of(directories)) {
+		directory->flush();
+	}
+	for (const Ref<CrowdyRoom> &room : values_of(room_objects)) {
+		room->flush();
+	}
+	for (const Ref<CrowdyHubTopic> &topic : values_of(topics)) {
+		topic->flush();
+	}
+	calls.flush(*this);
 }
 
 Ref<CrowdyMatchQueue> CrowdyKit::queue(const String &p_name) {
-	ERR_FAIL_COND_V_MSG(p_name.is_empty(), Ref<CrowdyMatchQueue>(), "A queue has a name, such as \"casual\".");
+	ERR_FAIL_COND_V_MSG(p_name.is_empty(), Ref<CrowdyMatchQueue>(), "A queue has a name, such as \"chess:ranked\".");
 	const std::string name = to_std(p_name);
 	Ref<CrowdyMatchQueue> &queue = queues[name];
 	if (queue.is_null()) {
 		queue.instantiate();
 		queue->setup(p_name);
-		if (kit) {
-			queue->attach(kit->matchmaking().queue(name));
+		if (matchmaking) {
+			queue->attach(matchmaking->queue(name));
+		}
+	}
+	return queue;
+}
+
+Ref<CrowdyMatchQueue> CrowdyKit::ranked_queue(const String &p_pool) {
+	ERR_FAIL_COND_V_MSG(!p_pool.contains(":"), Ref<CrowdyMatchQueue>(), "A ranked queue is named by its rating pool, <game>:<queue>, such as \"chess:ranked\".");
+	const std::string pool = to_std(p_pool);
+	Ref<CrowdyMatchQueue> &queue = ranked_queues[pool];
+	if (queue.is_null()) {
+		queue.instantiate();
+		queue->setup(p_pool);
+		if (ranked_matchmaking) {
+			queue->attach(ranked_matchmaking->queue(pool));
 		}
 	}
 	return queue;
@@ -108,11 +195,84 @@ Ref<CrowdyKitSession> CrowdyKit::session(const String &p_key) {
 	if (session.is_null()) {
 		session.instantiate();
 		session->setup(p_key);
-		if (kit) {
-			session->attach(kit->sessions().open(key));
+		if (sessions_kit) {
+			session->attach(sessions_kit->open(key));
 		}
 	}
 	return session;
+}
+
+Ref<CrowdyRatings> CrowdyKit::ratings(const String &p_pool) {
+	ERR_FAIL_COND_V_MSG(p_pool.is_empty(), Ref<CrowdyRatings>(), "A rating pool has a name, usually its queue's, such as \"chess:ranked\".");
+	Ref<CrowdyRatings> &pool = pools[to_std(p_pool)];
+	if (pool.is_null()) {
+		pool.instantiate();
+		pool->setup(p_pool);
+		if (runtime) {
+			pool->attach(runtime);
+		}
+	}
+	return pool;
+}
+
+Ref<CrowdyRoomDirectory> CrowdyKit::rooms(const String &p_directory) {
+	ERR_FAIL_COND_V_MSG(p_directory.is_empty(), Ref<CrowdyRoomDirectory>(), "A room directory has a name; the default is \"main\".");
+	Ref<CrowdyRoomDirectory> &directory = directories[to_std(p_directory)];
+	if (directory.is_null()) {
+		directory.instantiate();
+		directory->setup(p_directory);
+		if (runtime) {
+			directory->attach(runtime);
+		}
+	}
+	return directory;
+}
+
+Ref<CrowdyRoom> CrowdyKit::room(const String &p_key) {
+	ERR_FAIL_COND_V_MSG(p_key.is_empty(), Ref<CrowdyRoom>(), "A room has a key, such as the one CrowdyRoomDirectory.create() or find() gives.");
+	Ref<CrowdyRoom> &room = room_objects[to_std(p_key)];
+	if (room.is_null()) {
+		room.instantiate();
+		room->setup(p_key);
+		if (runtime) {
+			room->attach(runtime, player_id);
+		}
+	}
+	return room;
+}
+
+Ref<CrowdyHubTopic> CrowdyKit::topic(const String &p_node_type, const String &p_key, const String &p_topic) {
+	ERR_FAIL_COND_V_MSG(p_node_type.is_empty() || p_key.is_empty() || p_topic.is_empty(), Ref<CrowdyHubTopic>(),
+			"A topic is named by its hub's node type and key, and its own name.");
+	const auto id = std::make_tuple(to_std(p_node_type), to_std(p_key), to_std(p_topic));
+	Ref<CrowdyHubTopic> &topic = topics[id];
+	if (topic.is_null()) {
+		topic.instantiate();
+		topic->setup(std::get<0>(id), std::get<1>(id), std::get<2>(id));
+		if (runtime) {
+			topic->attach(runtime);
+		}
+	}
+	return topic;
+}
+
+Ref<CrowdyRequest> CrowdyKit::call_hub(const String &p_node_type, const String &p_key, const String &p_method, const Variant &p_args, bool p_action) {
+	if (p_node_type.is_empty() || p_key.is_empty() || p_method.is_empty()) {
+		return calls.fail("INVALID_ARGUMENT", "call_hub() needs the hub's node type and key, and the method.");
+	}
+	crowdy::graphql::JVal args;
+	String error;
+	if (!to_jval(p_args, args, error)) {
+		return calls.fail("INVALID_ARGUMENT", error);
+	}
+	if (!runtime) {
+		return calls.fail("NOT_STARTED", "Start Crowdy.kit (Crowdy.start_session() does) before calling a hub.");
+	}
+	auto [request, done] = calls.begin();
+	crowdy::kit::KitCallOptions options;
+	options.action = p_action;
+	runtime->call(to_std(p_node_type), to_std(p_key), to_std(p_method), std::move(args), std::move(done), options);
+	return request;
 }
 
 void CrowdyKit::_bind_methods() {
@@ -121,7 +281,13 @@ void CrowdyKit::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("is_started"), &CrowdyKit::is_started);
 	ClassDB::bind_method(D_METHOD("poll"), &CrowdyKit::poll);
 	ClassDB::bind_method(D_METHOD("queue", "name"), &CrowdyKit::queue);
+	ClassDB::bind_method(D_METHOD("ranked_queue", "pool"), &CrowdyKit::ranked_queue);
 	ClassDB::bind_method(D_METHOD("session", "key"), &CrowdyKit::session);
+	ClassDB::bind_method(D_METHOD("ratings", "pool"), &CrowdyKit::ratings);
+	ClassDB::bind_method(D_METHOD("rooms", "directory"), &CrowdyKit::rooms, DEFVAL("main"));
+	ClassDB::bind_method(D_METHOD("room", "key"), &CrowdyKit::room);
+	ClassDB::bind_method(D_METHOD("topic", "node_type", "key", "topic"), &CrowdyKit::topic);
+	ClassDB::bind_method(D_METHOD("call_hub", "node_type", "key", "method", "args", "action"), &CrowdyKit::call_hub, DEFVAL(Variant()), DEFVAL(false));
 	ClassDB::bind_method(D_METHOD("get_player_id"), &CrowdyKit::get_player_id);
 }
 

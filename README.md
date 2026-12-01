@@ -7,6 +7,8 @@ on the CrowdyCPP C++ SDK.
 addons/crowdy_sdk/   The SDK. This folder is all a game needs.
 native/              C++ source of the addon's library, its dependencies and build script.
 tests/               Smoke test and GdUnit4 tests of the SDK.
+docs/                Beyond the SDK API: making turn-based games, and the hubs' contract.
+hubs/                The Rust hubs those classes call (ratings, rooms), with their deploy guide.
 demos/               Example games built on the SDK (moving to their own repository later).
 project.godot        Opens this repository in Godot, to run the demos and tests.
 ```
