@@ -194,7 +194,8 @@ await room.act({"move": "bet", "ops": [{"op": "transfer", "from": "gold", "to": 
 await room.act({"move": "harvest", "ops": [{"op": "add", "counter": "gold", "amount": 2}]}).completed
 ```
 
-A player reads their own in `get_private().counters`; public ones are in `state.counters`.
+A player reads their own in `get_private().counters`, by full name like piles
+(`counters["gold:%d" % Crowdy.kit.get_player_id()]`); public ones are in `state.counters`.
 
 **Private data** is a value only one player reads, set by whoever moves:
 `act({"move": "assign_roles", "private": {"17": "werewolf", "23": "villager"}})`. Each player

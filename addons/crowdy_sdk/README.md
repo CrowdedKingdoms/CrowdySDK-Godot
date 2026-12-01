@@ -366,7 +366,7 @@ hubs themselves.
 |---|---|
 | `watch() -> CrowdyRequest`, `unwatch()`, `refresh() -> CrowdyRequest` | Reads the room and reads it again on every change; `state_changed` fires each time. Refusal: `forbidden` (a private room you are not in or invited to). |
 | `get_state() -> Dictionary` | The last state read; empty before `watch()`. |
-| `get_private() -> Dictionary` | The player's own hidden view, `{piles: {name: [item]}, counters: {name: n}, data}`, read with the state and again when it changes; empty for spectators. |
+| `get_private() -> Dictionary` | The player's own hidden view, `{piles: {name: [item]}, counters: {name: n}, data}` (a per-player pile or counter by its full name: `hand:<id>`, `gold:<id>`), read with the state and again when it changes; empty for spectators. |
 | `join(code := "") -> CrowdyRequest` | Takes a seat. A private room needs an invite or its code. Refusals: `forbidden`, `full`, `started`, `reserved` (a ranked match's room). |
 | `spectate(code := "") -> CrowdyRequest` | Watches without a seat, when the room's `spectators` allows it, or with a spectator invite. Refusals: `forbidden`, `full`. |
 | `leave() -> CrowdyRequest` | Leaves the seat or stops spectating. Leaving a game in play resigns it. |

@@ -164,7 +164,7 @@ func _check_room(a: Account, b: Account) -> String:
 	var view_a := room_a.get_private()
 	var view_b := room_b.get_private()
 	_check(view_a.get("piles", {}).get(hand_a, []).size() == 3, "A reads their own hand", str(view_a))
-	_check(view_a.get("counters", {}).get("gold") == 7, "A's hidden gold went from 5 to 7", str(view_a))
+	_check(view_a.get("counters", {}).get("gold:%d" % a.id()) == 7, "A's hidden gold went from 5 to 7", str(view_a))
 	_check(view_b.get("piles", {}).get(hand_b, []).size() == 3 and not view_b.get("piles", {}).has(hand_a),
 			"B reads their own hand and not A's", str(view_b))
 	var shared: Dictionary = room_b.get_state().get("state", {})
