@@ -242,6 +242,8 @@ await room.resign().completed   # gives up at once; leaving the room in play doe
 - When reports differ, the game ends `{"disputed": true}` and is not rated.
 - If a player resigns, leaves or runs out of time in a two-player game, the other wins at once.
   With more players the rest play on; the last one left wins, ranked above those who resigned.
+  The move log gets an entry `{player, at, resigned: true}` where it happened: a game that
+  replays the log drops that seat from its rules there, so every copy skips the same seat.
 
 ## Ranked games and ratings
 

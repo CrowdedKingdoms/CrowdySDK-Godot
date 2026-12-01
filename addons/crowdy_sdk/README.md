@@ -335,7 +335,9 @@ is `{key, game, name, visibility, code, host, phase, players, spectators, invite
 waiting, min_players, max_players, allow_spectators, config, moves, state, result, ranked,
 resigned}`; `waiting` lists the players who may move now (`turn` is the first of them);
 `invited` is a list of `{player, role}`, `state` is the game's own data (whatever the last move
-set), and `code` is shown to members only. The hub reads the room
+set), and `code` is shown to members only. `moves` is the log, in order: `{player, move, at,
+rolls?, revealed?}` for a move, `{player, at, resigned: true}` where a player resigned, left or
+ran out of time (so a game of three or more can drop that seat at the same point everywhere). The hub reads the room
 for each caller and tells members and invited players when it changed, so a private room's
 state never reaches anyone else.
 

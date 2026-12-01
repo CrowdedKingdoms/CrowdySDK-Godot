@@ -154,8 +154,8 @@ One game, from lobby to result.
 
 The room: `{key, game, name, visibility, code, host, phase, players, spectators, invited:
 [{player, role}], ready, turn, waiting, min_players, max_players, allow_spectators, config,
-moves: [{player, move, at, rolls?, revealed?}], state, result, ranked, resigned}`. `code` is
-only in members' answers. `phase` is `lobby`, `playing`, `finished`, or `closed`. `waiting` is
+moves: [{player, move, at, rolls?, revealed?} or {player, at, resigned: true}], state, result,
+ranked, resigned}`. `code` is only in members' answers. `phase` is `lobby`, `playing`, `finished`, or `closed`. `waiting` is
 who may move now, and `turn` the first of them.
 
 - Who may read and join: anyone for a public room; for a private one, members, invited players,
@@ -174,6 +174,10 @@ who may move now, and `turn` the first of them.
   with `result: {disputed: true}` and is not rated. In a game of more than two, the others play
   on after a resignation; the last one left wins, and the result is a `ranking` with those who
   resigned after them, the latest first.
+- **Leaving in the move log.** A player who resigns, leaves or runs out of time gets an entry
+  `{player, at, resigned: true}` (no `move`) in `moves`, where it happened, so every client and
+  spectator replaying the log removes that seat at the same point of the game. `resigned` lists
+  the same players. These entries count toward the 5,000 but are never refused for it.
 - The hub reads a few keys of `config`; the rest is the game's own:
   `piles` and `counters` (below), `turn_ms` (the time to move, at least 1000, default none:
   when it runs out, everyone still waiting resigns; a round of simultaneous moves shares one

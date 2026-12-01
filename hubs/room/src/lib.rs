@@ -171,7 +171,7 @@ impl RoomHub {
                 call.player()?,
                 kit::args_or_default::<CodeArgs>(call)?.code.as_deref(),
             )?,
-            "leave" => room.leave(call.player()?)?,
+            "leave" => room.leave(call.player()?, ctx.now_ms())?,
             "invite" => {
                 let args: InviteArgs = kit::args(call)?;
                 room.invite(call.player()?, args.player, args.role)?;
@@ -183,7 +183,7 @@ impl RoomHub {
             "start" => room.start(call.player()?, rng)?,
             "act" => touched = room.act(call.player()?, kit::args(call)?, rng, ctx.now_ms())?,
             "report" => room.report(call.player()?, kit::args(call)?)?,
-            "resign" => room.resign(call.player()?)?,
+            "resign" => room.resign(call.player()?, ctx.now_ms())?,
             "declined" => {
                 hub_only(call)?;
                 room.declined(kit::args::<PlayerArgs>(call)?.player);
@@ -357,7 +357,7 @@ impl Hub for RoomHub {
             IDLE if matches!(room.phase, Phase::Lobby | Phase::Finished) => {
                 room.phase = Phase::Closed
             }
-            TURN => room.time_out()?,
+            TURN => room.time_out(ctx.now_ms())?,
             RECORD => {
                 self.record(ctx);
                 return Ok(());
