@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CrowdyAdmin" inherits="RefCounted" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		A developer's access to the platform, for editor tools. Crowdy Studio is built on it.
+	</brief_description>
+	<description>
+		Calls the platform's management operations: organizations, apps, access tiers, server code, teams, channels and grids. It exists only in editor builds of Godot (the editor, and games and scripts run with it), never in an exported game.
+		Operations are named as CrowdyCPP names them, and [code]data[/code] is the operation's answer as the platform sends it: its field names in camelCase, ids as [String]s. The platform checks the account's permissions on every call. A refusal's [member CrowdyResult.error_code] is the platform's code, such as [code]UNAUTHENTICATED[/code], [code]FORBIDDEN[/code] or [code]LEGAL_ACCEPTANCE_REQUIRED[/code].
+		[codeblock]
+		var admin := CrowdyAdmin.create("https://ck.prod.crowdedkingdoms.com", session_file)
+		# Call admin.poll() every frame.
+		await admin.get_identity().sign_in(email, password).completed
+		var result: CrowdyResult = await admin.request("App", {"appId": "123"}).completed
+		[/codeblock]
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="create" qualifiers="static">
+			<return type="CrowdyAdmin" />
+			<param index="0" name="api_url" type="String" />
+			<param index="1" name="session_file" type="String" />
+			<description>
+				Connects to the API at [param api_url] (the SDK's default when empty). The session is kept in [param session_file], an absolute path, and restored from it. Keep that file in the user's own folders, never in the project: its holder acts as the developer.
+			</description>
+		</method>
+		<method name="encrypts_session" qualifiers="static">
+			<return type="bool" />
+			<description>
+				Whether the session file is encrypted on this system: on Windows, for the signed-in Windows user. Elsewhere it is plain text that only its owner can read.
+			</description>
+		</method>
+		<method name="enter_app">
+			<return type="int" enum="Error" />
+			<param index="0" name="token" type="CrowdyAppToken" />
+			<description>
+				Connects to an app's own data with a token of [method CrowdyIdentity.mint_app_token], for [method request_in_app]. Leaves the app entered before.
+			</description>
+		</method>
+		<method name="get_app_id" qualifiers="const">
+			<return type="String" />
+			<description>
+				The app entered with [method enter_app]; empty for none.
+			</description>
+		</method>
+		<method name="get_identity" qualifiers="const">
+			<return type="CrowdyIdentity" />
+			<description>
+				The developer's account: sign in and out with it. [method poll] polls it too.
+			</description>
+		</method>
+		<method name="leave_app">
+			<return type="void" />
+			<description>
+				Forgets the app token. Requests still open in the app fail with [code]CANCELLED[/code].
+			</description>
+		</method>
+		<method name="poll">
+			<return type="void" />
+			<description>
+				Delivers finished requests. Call once per frame on the main thread.
+			</description>
+		</method>
+		<method name="request">
+			<return type="CrowdyRequest" />
+			<param index="0" name="operation" type="String" />
+			<param index="1" name="variables" type="Dictionary" default="{}" />
+			<description>
+				Sends a management [param operation] with the account's session. Fails with [code]INVALID_ARGUMENT[/code], sending nothing, when there is no such operation.
+			</description>
+		</method>
+		<method name="request_in_app">
+			<return type="CrowdyRequest" />
+			<param index="0" name="operation" type="String" />
+			<param index="1" name="variables" type="Dictionary" default="{}" />
+			<description>
+				Sends an [param operation] with the token of the app entered: teams, channels and grids take it instead of the account's session. Fails with [code]NOT_STARTED[/code] before [method enter_app].
+			</description>
+		</method>
+	</methods>
+</class>

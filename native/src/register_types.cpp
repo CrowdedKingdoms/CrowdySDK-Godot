@@ -14,8 +14,10 @@
 #include "kit/crowdy_room.h"
 #include "kit/crowdy_room_directory.h"
 #include "session/crowdy_game_session.h"
+#include "studio/crowdy_admin.h"
 
 #include <gdextension_interface.h>
+#include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/core/defs.hpp>
 #include <godot_cpp/godot.hpp>
@@ -45,6 +47,11 @@ void initialize_crowdy_sdk(ModuleInitializationLevel p_level) {
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyRoomDirectory);
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyRoom);
 	GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyHubTopic);
+	// Crowdy Studio's. Not at the EDITOR level, which Godot skips for scripts run with -s, such
+	// as Studio's command line; export templates lack the "editor" feature.
+	if (OS::get_singleton()->has_feature("editor")) {
+		GDREGISTER_ABSTRACT_CLASS(crowdy_godot::CrowdyAdmin);
+	}
 }
 
 void uninitialize_crowdy_sdk(ModuleInitializationLevel) {

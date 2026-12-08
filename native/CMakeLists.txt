@@ -56,7 +56,8 @@ endif()
 # =============================================================================
 
 # Sources are grouped like CrowdyCPP's: core/ (shared by every class), domains/ (GraphQL
-# domains), session/ (the realtime session), media/ (voice) and kit/ (the Game Kit).
+# domains), session/ (the realtime session), media/ (voice), kit/ (the Game Kit) and studio/
+# (Crowdy Studio, editor only).
 add_library(crowdy_sdk SHARED
     src/register_types.cpp
     src/core/client_config.cpp
@@ -77,6 +78,8 @@ add_library(crowdy_sdk SHARED
     src/kit/crowdy_ratings.cpp
     src/kit/crowdy_room.cpp
     src/kit/crowdy_room_directory.cpp
+    src/studio/crowdy_admin.cpp
+    src/studio/session_file_store.cpp
 )
 
 # Includes name the folder from src/: #include "core/conversions.h".
@@ -92,6 +95,10 @@ if(GODOTCPP_TARGET MATCHES "editor|template_debug")
 endif()
 
 target_link_libraries(crowdy_sdk PRIVATE godot::cpp crowdy)
+if(WIN32)
+    # DPAPI, which encrypts the Studio session (src/studio/session_file_store.cpp).
+    target_link_libraries(crowdy_sdk PRIVATE crypt32)
+endif()
 
 if(MSVC)
     target_compile_options(crowdy_sdk PRIVATE /W4 /permissive- /utf-8)

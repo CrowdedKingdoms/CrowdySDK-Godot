@@ -30,6 +30,12 @@ public:
 	// An empty api_url selects the SDK's default origin. With persist_session the session token
 	// is kept in user:// so the player stays signed in across launches.
 	static godot::Ref<CrowdyIdentity> create(const godot::String &p_api_url, bool p_persist_session);
+	// An identity on a client of p_config, signed in when its token store holds a session
+	// (CrowdyAdmin, which keeps its session elsewhere).
+	static godot::Ref<CrowdyIdentity> create_with(crowdy::ClientConfig p_config);
+
+	// The client the sign-in belongs to, for C++ that sends other calls with it.
+	crowdy::CrowdyClient &get_client() { return *client; }
 
 	void poll();
 	bool is_signed_in() const;

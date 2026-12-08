@@ -106,10 +106,15 @@ Ref<CrowdyIdentity> CrowdyIdentity::create(const String &p_api_url, bool p_persi
 				crowdy::graphql::FileTokenStore::sessionPath(to_std(directory), origin));
 	}
 
+	return create_with(std::move(config));
+}
+
+Ref<CrowdyIdentity> CrowdyIdentity::create_with(crowdy::ClientConfig p_config) {
+	const bool restores = p_config.tokenStore != nullptr;
 	Ref<CrowdyIdentity> identity;
 	identity.instantiate();
-	identity->client = std::make_unique<crowdy::CrowdyClient>(std::move(config));
-	if (p_persist_session) {
+	identity->client = std::make_unique<crowdy::CrowdyClient>(std::move(p_config));
+	if (restores) {
 		identity->client->restoreSession();
 	}
 	return identity;

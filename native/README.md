@@ -68,6 +68,12 @@ from `src/`: `#include "core/conversions.h"`.
 | `crowdy_hub_topic.*` | `CrowdyHubTopic`: any hub's public topic (`HubState`). |
 | `hub_endpoint.h` | `HubEndpoint` (not a Godot class): one hub (node type, key) called by method name over the kit's runtime, with its `KitCalls`. |
 | `kit_calls.h` | `KitCalls` (not a Godot class): a kit object's requests and listener events, held until its poll. |
+| **`studio/`** | **Crowdy Studio, in editor builds of Godot only ([docs/studio.md](../docs/studio.md)).** |
+| `crowdy_admin.*` | `CrowdyAdmin`: the management operations of CrowdyCPP's `admin()`, `exec()`, `teams()`, `channels()` and `gameApps()`, sent by operation name with CrowdyCPP's generated documents. The account's session sends most; an app token sends teams, channels and grids. |
+| `session_file_store.*` | `SessionFileStore` (not a Godot class): the developer's session in a file, encrypted with DPAPI on Windows. |
+
+`CrowdyAdmin` is registered only when Godot has the `editor` feature: export templates do not, so
+an exported game has no such class.
 
 A new `.cpp` goes into the `add_library(crowdy_sdk ...)` list in `CMakeLists.txt`.
 
