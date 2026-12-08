@@ -27,6 +27,7 @@ the player's safety controls (contacts, blocks, reports, voice and video reach).
 |---|---|
 | `crowdy.gd` | The `Crowdy` autoload: the entry point games use. |
 | `crowdy_session_config.gd` | `CrowdySessionConfig`, a resource that tunes a session for one game. |
+| `inspector_reporter.gd` | Answers Crowdy Studio's Inspector while the game runs from the editor. |
 | `plugin.cfg`, `plugin.gd` | The editor plugin: registers the autoload and the settings, and adds Crowdy Studio. |
 | `editor/` | Crowdy Studio: manages the game's app on the platform from the editor (`docs/studio.md` in the SDK's repository). Left out of exported games. |
 | `crowdy_sdk.gdextension` | Tells Godot which native library to load, and which DLLs an export ships. |
@@ -156,6 +157,7 @@ Every native class below is also documented in the editor's help (F1).
 | `session: CrowdyGameSession` | The realtime session; lives as long as the game, so connected signals survive restarts of the session. |
 | `kit: CrowdyKit` | The Game Kit: matchmaking, game sessions, ratings, rooms, and any hub of the app. Started by `start_session()`. |
 | `safety: CrowdySafety` | The player's safety controls in the app: voice and video reach, contacts, blocks, reports. Started by `start_session()`. |
+| `played_app_id: String` | The app `session` was last started in. |
 | `start_session(config: CrowdySessionConfig = null, app_id := "") -> CrowdyResult` | Mints an app token, starts `session`, then `kit` and `safety`. A coroutine: `await` it. |
 
 ### `CrowdyIdentity`

@@ -17,6 +17,8 @@ const PlayersPage := preload("res://addons/crowdy_sdk/editor/ui/pages/players_pa
 const GroupsPage := preload("res://addons/crowdy_sdk/editor/ui/pages/groups_page.gd")
 const GridsPage := preload("res://addons/crowdy_sdk/editor/ui/pages/grids_page.gd")
 const GroupsApi := preload("res://addons/crowdy_sdk/editor/platform/groups_api.gd")
+const InspectorPage := preload("res://addons/crowdy_sdk/editor/ui/pages/inspector_page.gd")
+const RunningGames := preload("res://addons/crowdy_sdk/editor/inspector/running_games.gd")
 
 const _SIDEBAR_WIDTH := 180
 
@@ -29,13 +31,13 @@ var _sidebar := ItemList.new()
 var _pages := MarginContainer.new()
 
 
-func _init(session: StudioSession) -> void:
+func _init(session: StudioSession, games: RunningGames) -> void:
 	_session = session
 	_gates = AccountGates.new(session)
 	size_flags_vertical = SIZE_EXPAND_FILL
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	_build_header()
-	_build_pages()
+	_build_pages(games)
 	session.sign_in_changed.connect(_update_header)
 	session.app_changed.connect(_update_header)
 	_update_header()
@@ -67,7 +69,7 @@ func _build_header() -> void:
 	header.add_child(_sign_out)
 
 
-func _build_pages() -> void:
+func _build_pages(games: RunningGames) -> void:
 	var split := HSplitContainer.new()
 	split.size_flags_vertical = SIZE_EXPAND_FILL
 	add_child(split)
@@ -90,6 +92,7 @@ func _build_pages() -> void:
 	_add_page("Teams", GroupsPage.new(_session, _gates, GroupsApi.TEAM))
 	_add_page("Channels", GroupsPage.new(_session, _gates, GroupsApi.CHANNEL))
 	_add_page("Grids", GridsPage.new(_session, _gates))
+	_add_page("Inspector", InspectorPage.new(_session, _gates, games))
 	setup.create_app_requested.connect(func() -> void:
 		open_page("Apps")
 		apps.create_app())

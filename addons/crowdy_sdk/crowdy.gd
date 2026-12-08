@@ -12,6 +12,8 @@ extends Node
 ##     print(result.error_code, ": ", result.error_message)
 ## [/codeblock]
 
+const InspectorReporter := preload("res://addons/crowdy_sdk/inspector_reporter.gd")
+
 const SETTING_API_URL := "crowdy/api_url"
 const SETTING_APP_ID := "crowdy/app_id"
 const SETTING_PERSIST_SESSION := "crowdy/persist_session"
@@ -35,11 +37,29 @@ var kit := CrowdyKit.new()
 ## [method start_session] starts it with [member session]'s sign-in, like [member kit].
 var safety := CrowdySafety.new()
 
+## The app [member session] was last started in; empty before [method start_session].
+var played_app_id := ""
+
+## Present only in a game run from the editor.
+var _inspector_reporter: InspectorReporter
+
 
 func _init() -> void:
 	# The session keeps the player present (heartbeats) and receives updates while the game is
 	# paused; stopping the polls would let the server drop the player.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func _ready() -> void:
+	if EngineDebugger.is_active():
+		_inspector_reporter = InspectorReporter.new(self)
+		_inspector_reporter.listen()
+
+
+func _exit_tree() -> void:
+	if _inspector_reporter:
+		_inspector_reporter.stop_listening()
+		_inspector_reporter = null
 
 
 func _process(_delta: float) -> void:
@@ -65,6 +85,7 @@ func start_session(config: CrowdySessionConfig = null, app_id := "") -> CrowdyRe
 	var settings := config.to_dictionary() if config else {}
 	var started: CrowdyResult = await session.start(minted.data, settings).completed
 	if started.ok:
+		played_app_id = app_id
 		kit.start(session)
 		safety.start(session)
 	return started

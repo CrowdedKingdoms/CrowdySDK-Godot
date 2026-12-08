@@ -9,6 +9,7 @@ const CrowdyScript := preload("res://addons/crowdy_sdk/crowdy.gd")
 const Backends := preload("res://addons/crowdy_sdk/editor/platform/backends.gd")
 const HubProject := preload("res://addons/crowdy_sdk/editor/platform/hub_project.gd")
 const StudioSession := preload("res://addons/crowdy_sdk/editor/platform/studio_session.gd")
+const DebuggerLink := preload("res://addons/crowdy_sdk/editor/inspector/debugger_link.gd")
 const StudioMain := preload("res://addons/crowdy_sdk/editor/ui/studio_main.gd")
 const ExportFilter := preload("res://addons/crowdy_sdk/editor/export_filter.gd")
 
@@ -18,6 +19,7 @@ const BACKEND_METADATA := ["crowdy_studio", "api_url"]
 var _session: StudioSession
 var _studio: StudioMain
 var _export_filter: ExportFilter
+var _debugger_link: DebuggerLink
 
 
 func _enter_tree() -> void:
@@ -30,14 +32,17 @@ func _enter_tree() -> void:
 
 	_export_filter = ExportFilter.new()
 	add_export_plugin(_export_filter)
+	_debugger_link = DebuggerLink.new()
+	add_debugger_plugin(_debugger_link)
 	_session = _open_session()
-	_studio = StudioMain.new(_session)
+	_studio = StudioMain.new(_session, _debugger_link.games)
 	EditorInterface.get_editor_main_screen().add_child(_studio)
 	_make_visible(false)
 
 
 func _exit_tree() -> void:
 	_studio.queue_free()
+	remove_debugger_plugin(_debugger_link)
 	remove_export_plugin(_export_filter)
 
 

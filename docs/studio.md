@@ -54,6 +54,7 @@ and answers `ORG_TOKEN_NOT_ALLOWED` to everything Studio does.
 | **Players** | Who has access and on which tier. Grant it, change the tier, or revoke it, which also disconnects the player. |
 | **Teams**, **Channels** | The app's teams and chat channels: the rules for all of them, and one's members, join requests and roles. |
 | **Grids** | Boxes of the world's chunks with their own permissions (below). |
+| **Inspector** | What a game started from the editor knows now: its sign-in, session state, traffic, kit, and the actors around the player. With several instances running (Debug > Customize Run Instances), choose which. It never shows tokens. |
 
 ## Deploy hubs
 
@@ -112,9 +113,10 @@ so your account needs access to play it, and `manage_apps` in its organization f
 
 ## For contributors
 
-`addons/crowdy_sdk/editor/` has two parts. `platform/` talks to the platform and knows no UI: one
+`addons/crowdy_sdk/editor/` has two main parts. `platform/` talks to the platform and knows no UI: one
 class per area, whose methods answer a `CrowdyResult`. `ui/` has the pages, each a subclass of
-`studio_page.gd`. Calls go through `studio_session.gd` and the native `CrowdyAdmin`, which sends
+`studio_page.gd`. The Inspector asks the running game over Godot's debugger: `inspector/` is the
+editor's side, `inspector_reporter.gd` beside `crowdy.gd` the game's. Calls go through `studio_session.gd` and the native `CrowdyAdmin`, which sends
 CrowdyCPP's generated operations by name, so no GraphQL is written here.
 
 `tests/fake_platform.gd` stands in for the platform in the tests of `tests/studio/`.

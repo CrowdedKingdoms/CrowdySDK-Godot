@@ -3,14 +3,18 @@ extends GdUnitTestSuite
 ## The platform is a stand-in on this machine.
 
 const FakePlatform := preload("res://tests/fake_platform.gd")
+const CrowdyScript := preload("res://addons/crowdy_sdk/crowdy.gd")
+const InspectorReporter := preload("res://addons/crowdy_sdk/inspector_reporter.gd")
 const SampleApp := preload("res://tests/studio/sample_app.gd")
 const StudioSession := preload("res://addons/crowdy_sdk/editor/platform/studio_session.gd")
+const RunningGames := preload("res://addons/crowdy_sdk/editor/inspector/running_games.gd")
 const StudioMain := preload("res://addons/crowdy_sdk/editor/ui/studio_main.gd")
 const StudioPage := preload("res://addons/crowdy_sdk/editor/ui/studio_page.gd")
 
 var _platform: FakePlatform
 var _session: StudioSession
 var _studio: StudioMain
+var _games: RunningGames
 
 
 func before_test() -> void:
@@ -18,7 +22,8 @@ func before_test() -> void:
 	_platform.answers.merge(SampleApp.answers)
 	add_child(_platform)
 	_session = StudioSession.new(_platform.url, SampleApp.APP_ID, create_temp_dir("pages"))
-	_studio = auto_free(StudioMain.new(_session))
+	_games = RunningGames.new()
+	_studio = auto_free(StudioMain.new(_session, _games))
 	add_child(_studio)
 	await _session.sign_in_with(_session.identity.sign_in("dev@example.com", "password"))
 
@@ -75,6 +80,22 @@ func test_a_version_is_activated_only_once_confirmed() -> void:
 		await get_tree().process_frame
 	assert_dict(_platform.variables_of("ExecActivateVersion")).is_equal({"appId": SampleApp.APP_ID, "version": 2.0})
 	await _open("Server Compute")
+
+
+func test_the_inspector_shows_the_running_game() -> void:
+	var page := await _open("Inspector")
+	assert_str(page._status.text).contains("No game is running")
+
+	# The game's side, answering as if the debugger were between them.
+	var crowdy: Node = auto_free(CrowdyScript.new())
+	var reporter := InspectorReporter.new(crowdy)
+	_games.snapshot_requested.connect(func(id: int) -> void: _games.snapshot_received.emit(id, reporter.snapshot()))
+	_games.add(0)
+	var shown: Array = page._state._items().map(func(item: TreeItem) -> String: return "%s: %s" % [item.get_text(1), item.get_text(2)])
+	assert_array(shown).contains(["State: stopped", "Joined: No", "Player Id: 0"])
+
+	_games.remove(0)
+	assert_str(page._status.text).contains("No game is running")
 
 
 func _answer_dialog(confirmed: bool) -> void:
