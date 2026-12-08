@@ -96,6 +96,9 @@ Only a crate's `Cargo.toml` and the `.rs` files under its `src/` are sent. To ch
 a crate with its name in the folder: it is then used instead. [hubs/](../hubs) is a complete
 example.
 
+A mistake in `hubs.json`, such as an unknown field or a seeded type that does not exist, is named and
+nothing is built.
+
 ## Grids
 
 A grid decides who may do what in a box of chunks, such as `update_voxel_data` in a build area.

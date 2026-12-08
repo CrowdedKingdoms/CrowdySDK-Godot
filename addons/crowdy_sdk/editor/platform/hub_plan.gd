@@ -49,6 +49,10 @@ func default_types(live_types: Array) -> Array:
 func problem_with(types: Array) -> String:
 	if not _project.error.is_empty():
 		return _project.error
+	for type: String in _project.seeded:
+		# Mistyped, the type meant would run without a seed, on numbers players can guess.
+		if _entry(type).is_empty():
+			return "%s seeds %s, which is not a type." % [HubProject.FILE_NAME, type]
 	if types.is_empty():
 		return "Choose at least one type."
 	for type: String in types:

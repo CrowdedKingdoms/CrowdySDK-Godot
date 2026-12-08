@@ -19,12 +19,14 @@ const SETTING_DIRECTORY := "crowdy/hubs_dir"
 const DEFAULT_DIRECTORY := "res://hubs"
 const FILE_NAME := "hubs.json"
 
+const _FIELD_TYPES := {"starters": TYPE_ARRAY, "types": TYPE_DICTIONARY, "seeded": TYPE_ARRAY, "root": TYPE_STRING}
+
 var directory: String
 var starters: Array = []
 var types := {}
 var seeded: Array = []
 var root := ""
-## Why hubs.json could not be read; empty when it could, or there is none.
+## What is wrong with hubs.json; empty when nothing is, or there is none.
 var error := ""
 
 
@@ -38,8 +40,8 @@ func _init(hubs_directory: String) -> void:
 	if not FileAccess.file_exists(path):
 		return
 	var settings := ManifestJson.parse(FileAccess.get_file_as_string(path))
-	if settings.is_empty():
-		error = "%s is not a JSON object." % path
+	error = _problem_with(settings, path)
+	if not error.is_empty():
 		return
 	starters = settings.get("starters", [])
 	types = settings.get("types", {})
@@ -48,7 +50,7 @@ func _init(hubs_directory: String) -> void:
 
 
 func has_crate(crate: String) -> bool:
-	return FileAccess.file_exists(directory.path_join(crate).path_join("Cargo.toml"))
+	return not crate.is_empty() and FileAccess.file_exists(directory.path_join(crate).path_join("Cargo.toml"))
 
 
 ## A crate's files as the platform builds them: Cargo.toml and the Rust sources under src/.
@@ -58,6 +60,22 @@ func crate_files(crate: String) -> Array[Dictionary]:
 	for path in PackedStringArray(["Cargo.toml"]) + _sources_in(crate_directory, "src"):
 		files.append({"path": path, "content": FileAccess.get_file_as_string(crate_directory.path_join(path))})
 	return files
+
+
+## The file is written by hand, so its mistakes are named instead of failing later.
+func _problem_with(settings: Dictionary, path: String) -> String:
+	if settings.is_empty():
+		return "%s is empty or not a JSON object." % path
+	for field: String in settings:
+		if not _FIELD_TYPES.has(field):
+			return "%s has an unknown field, %s." % [path, field]
+		if typeof(settings[field]) != _FIELD_TYPES[field]:
+			return "%s in %s has to be %s." % [field, path, {
+				TYPE_ARRAY: "a list", TYPE_DICTIONARY: "an object", TYPE_STRING: "a text"}[_FIELD_TYPES[field]]]
+	for type: String in settings.get("types", {}):
+		if settings.types[type] is not Dictionary:
+			return "The type %s in %s has to be an object." % [type, path]
+	return ""
 
 
 func _sources_in(crate_directory: String, folder: String) -> PackedStringArray:

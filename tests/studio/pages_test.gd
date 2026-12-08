@@ -93,6 +93,24 @@ func test_a_page_loads_again_when_the_environment_changes_while_it_loads() -> vo
 	assert_bool(page._sign_in.visible).is_true()
 
 
+func test_hubs_are_deployed_once() -> void:
+	_platform.answers["ExecDeploy"] = {"version": 4}
+	var page := await _open("Deploy hubs")
+	page._types.add_checks(func(type: Dictionary) -> bool: return type.name == "world")
+	await page._on_build_pressed()
+	assert_bool(page._deploy.disabled).is_false()
+	page._deploy.pressed.emit()
+	await get_tree().process_frame
+	var dialog: ConfirmationDialog = _studio.find_children("*", "ConfirmationDialog", true, false)[0]
+	dialog.get_ok_button().pressed.emit()
+	while "ExecDeploy" not in _platform.operations():
+		assert_bool(page._deploy.disabled or dialog.is_inside_tree()).is_true()
+		await get_tree().process_frame
+	while page._status.text != "Live: version 4.":
+		await get_tree().process_frame
+	assert_bool(page._deploy.disabled).is_true()
+
+
 func test_a_version_is_activated_only_once_confirmed() -> void:
 	_platform.answers["ExecActivateVersion"] = SampleApp.answers.ExecAppStatus
 	var page := await _open("Server Compute")

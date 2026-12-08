@@ -103,7 +103,10 @@ func _on_deploy_pressed() -> void:
 	var built := _built
 	if not await confirm("Deploy hubs", _describe_deploy(built), "Deploy"):
 		return
+	# A second press while this one is sent would make a second version.
+	_deploy.disabled = true
 	var result := await send(_compute.deploy.bind(built.app_id, built.build_id, _plan.manifest(built.types)))
+	_deploy.disabled = _built.is_empty()
 	if result.ok:
 		await refresh()
 		show_status("Live: version %s." % result.data.version)

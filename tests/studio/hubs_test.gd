@@ -114,6 +114,20 @@ func test_problems_are_found_before_anything_is_sent() -> void:
 	assert_str(_plan("not json").problem_with(["world"])).contains("hubs.json")
 
 
+func test_mistakes_in_hubs_json_are_named() -> void:
+	# A workspace's own Cargo.toml is not the crate of a type that names none.
+	_write("Cargo.toml", "[workspace]")
+	var mistakes := {
+		"""{"types": {"room": {"parent": "world"}}}""": "The crate of room is missing",
+		"""{"types": ["room"]}""": "types in",
+		"""{"types": {"room": "room"}}""": "The type room",
+		"""{"seeds": ["room"]}""": "unknown field, seeds",
+		"""{"starters": ["world"], "seeded": ["romo"]}""": "seeds romo",
+	}
+	for hubs_json: String in mistakes:
+		assert_str(_plan(hubs_json).problem_with(["world", "room"])).contains(mistakes[hubs_json])
+
+
 func test_this_repositorys_hubs_can_be_deployed() -> void:
 	var project := HubProject.new("res://hubs")
 	var plan := HubPlan.new(_pack, project)
