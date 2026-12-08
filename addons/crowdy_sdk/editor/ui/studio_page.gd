@@ -6,6 +6,7 @@ extends VBoxContainer
 
 const StudioSession := preload("res://addons/crowdy_sdk/editor/platform/studio_session.gd")
 const AccountGates := preload("res://addons/crowdy_sdk/editor/ui/account_gates.gd")
+const CheckList := preload("res://addons/crowdy_sdk/editor/ui/check_list.gd")
 const Dialogs := preload("res://addons/crowdy_sdk/editor/ui/dialogs.gd")
 const StudioForm := preload("res://addons/crowdy_sdk/editor/ui/studio_form.gd")
 const StudioTable := preload("res://addons/crowdy_sdk/editor/ui/studio_table.gd")
@@ -96,6 +97,28 @@ func add_table(parent: Control, titles: PackedStringArray) -> StudioTable:
 	parent.size_flags_vertical = SIZE_EXPAND_FILL
 	parent.add_child(table)
 	return table
+
+
+## Things to check, under [param title].
+func add_check_list(parent: Control, title: String) -> CheckList:
+	var list := CheckList.new(title)
+	parent.add_child(list)
+	return list
+
+
+## Tabs with [param titles], to put fields in.
+func add_tabs(parent: Control, titles: PackedStringArray) -> Array[VBoxContainer]:
+	var tabs := TabContainer.new()
+	tabs.size_flags_vertical = SIZE_EXPAND_FILL
+	parent.size_flags_vertical = SIZE_EXPAND_FILL
+	parent.add_child(tabs)
+	var contents: Array[VBoxContainer] = []
+	for title in titles:
+		var content := VBoxContainer.new()
+		content.name = title
+		tabs.add_child(content)
+		contents.append(content)
+	return contents
 
 
 func add_row(parent: Control) -> HBoxContainer:

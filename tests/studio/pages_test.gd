@@ -1,0 +1,85 @@
+extends GdUnitTestSuite
+## Crowdy Studio's pages: each shows an app, and what players notice is sent only once confirmed.
+## The platform is a stand-in on this machine.
+
+const FakePlatform := preload("res://tests/fake_platform.gd")
+const SampleApp := preload("res://tests/studio/sample_app.gd")
+const StudioSession := preload("res://addons/crowdy_sdk/editor/platform/studio_session.gd")
+const StudioMain := preload("res://addons/crowdy_sdk/editor/ui/studio_main.gd")
+const StudioPage := preload("res://addons/crowdy_sdk/editor/ui/studio_page.gd")
+
+var _platform: FakePlatform
+var _session: StudioSession
+var _studio: StudioMain
+
+
+func before_test() -> void:
+	_platform = auto_free(FakePlatform.new())
+	_platform.answers.merge(SampleApp.answers)
+	add_child(_platform)
+	_session = StudioSession.new(_platform.url, SampleApp.APP_ID, create_temp_dir("pages"))
+	_studio = auto_free(StudioMain.new(_session))
+	add_child(_studio)
+	await _session.sign_in_with(_session.identity.sign_in("dev@example.com", "password"))
+
+
+func after_test() -> void:
+	_session = null
+
+
+func _page(title: String) -> StudioPage:
+	return _studio.find_child(title, true, false)
+
+
+func _open(title: String) -> StudioPage:
+	_studio.open_page(title)
+	var page := _page(title)
+	await page.refresh()
+	while page._loading:
+		await get_tree().process_frame
+	return page
+
+
+func test_every_page_shows_the_app() -> void:
+	for title: String in ["Setup", "Account", "Apps", "Server Compute", "Deploy hubs", "Hub logs",
+			"Access tiers", "Players", "Teams", "Channels", "Grids"]:
+		var page := await _open(title)
+		assert_str(page._status.text).override_failure_message("%s: %s" % [title, page._status.text]).is_empty()
+		assert_bool(page._scroll.visible).is_true()
+
+
+func test_a_page_that_cannot_load_shows_nothing_of_the_earlier_app() -> void:
+	var page := await _open("Teams")
+	assert_bool(page._scroll.visible).is_true()
+	_platform.answers["Teams"] = FakePlatform.refusal("FORBIDDEN", "No permission.")
+	_session.app_id = "84"
+	assert_bool(page._scroll.visible).is_false()
+	await _open("Teams")
+	assert_bool(page._scroll.visible).is_false()
+	assert_str(page._status.text).contains("No permission.")
+
+
+func test_a_version_is_activated_only_once_confirmed() -> void:
+	_platform.answers["ExecActivateVersion"] = SampleApp.answers.ExecAppStatus
+	var page := await _open("Server Compute")
+	page._versions.choose("version", 2)
+	page._update_buttons()
+
+	page._activate.pressed.emit()
+	await _answer_dialog(false)
+	assert_array(_platform.operations()).not_contains(["ExecActivateVersion"])
+
+	page._activate.pressed.emit()
+	await _answer_dialog(true)
+	while "ExecActivateVersion" not in _platform.operations():
+		await get_tree().process_frame
+	assert_dict(_platform.variables_of("ExecActivateVersion")).is_equal({"appId": SampleApp.APP_ID, "version": 2.0})
+	await _open("Server Compute")
+
+
+func _answer_dialog(confirmed: bool) -> void:
+	await get_tree().process_frame
+	var dialog: ConfirmationDialog = _studio.find_children("*", "ConfirmationDialog", true, false)[0]
+	(dialog.get_ok_button() if confirmed else dialog.get_cancel_button()).pressed.emit()
+	for i in 3:
+		await get_tree().process_frame

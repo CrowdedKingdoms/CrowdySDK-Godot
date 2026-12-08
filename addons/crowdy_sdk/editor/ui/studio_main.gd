@@ -12,6 +12,11 @@ const AppsPage := preload("res://addons/crowdy_sdk/editor/ui/pages/apps_page.gd"
 const ComputePage := preload("res://addons/crowdy_sdk/editor/ui/pages/compute_page.gd")
 const DeployPage := preload("res://addons/crowdy_sdk/editor/ui/pages/deploy_page.gd")
 const HubLogsPage := preload("res://addons/crowdy_sdk/editor/ui/pages/hub_logs_page.gd")
+const TiersPage := preload("res://addons/crowdy_sdk/editor/ui/pages/tiers_page.gd")
+const PlayersPage := preload("res://addons/crowdy_sdk/editor/ui/pages/players_page.gd")
+const GroupsPage := preload("res://addons/crowdy_sdk/editor/ui/pages/groups_page.gd")
+const GridsPage := preload("res://addons/crowdy_sdk/editor/ui/pages/grids_page.gd")
+const GroupsApi := preload("res://addons/crowdy_sdk/editor/platform/groups_api.gd")
 
 const _SIDEBAR_WIDTH := 180
 
@@ -80,6 +85,11 @@ func _build_pages() -> void:
 	_add_page("Server Compute", ComputePage.new(_session, _gates))
 	_add_page("Deploy hubs", DeployPage.new(_session, _gates))
 	_add_page("Hub logs", HubLogsPage.new(_session, _gates))
+	_add_page("Access tiers", TiersPage.new(_session, _gates))
+	_add_page("Players", PlayersPage.new(_session, _gates))
+	_add_page("Teams", GroupsPage.new(_session, _gates, GroupsApi.TEAM))
+	_add_page("Channels", GroupsPage.new(_session, _gates, GroupsApi.CHANNEL))
+	_add_page("Grids", GridsPage.new(_session, _gates))
 	setup.create_app_requested.connect(func() -> void:
 		open_page("Apps")
 		apps.create_app())

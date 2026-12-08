@@ -50,6 +50,10 @@ and answers `ORG_TOKEN_NOT_ALLOWED` to everything Studio does.
 | **Server Compute** | The app's hubs: the running version and its node types, switching one or all off and on, restarting a type, and activating another version. |
 | **Deploy hubs** | Builds hubs on the platform and puts them live (below). |
 | **Hub logs** | What hubs logged in the last 24 hours, by type and level. |
+| **Access tiers** | What the players of each tier may do, and the features of your game they have: keys you define, which hubs read of a player. |
+| **Players** | Who has access and on which tier. Grant it, change the tier, or revoke it, which also disconnects the player. |
+| **Teams**, **Channels** | The app's teams and chat channels: the rules for all of them, and one's members, join requests and roles. |
+| **Grids** | Boxes of the world's chunks with their own permissions (below). |
 
 ## Deploy hubs
 
@@ -90,6 +94,21 @@ Put each hub's Rust crate in its own folder under `res://hubs` (or the folder in
 Only a crate's `Cargo.toml` and the `.rs` files under its `src/` are sent. To change a starter, put
 a crate with its name in the folder: it is then used instead. [hubs/](../hubs) is a complete
 example.
+
+## Grids
+
+A grid decides who may do what in a box of chunks, such as `update_voxel_data` in a build area.
+The smallest grid around a chunk counts. **Find** lists those between two corners.
+
+| Tab | Decides |
+|---|---|
+| **Every player** | What every player with access to the app may do there. |
+| **One player** | What one player is granted. The list shows all they may do, from every source. |
+| **Team or channel** | What its members are granted, or only those with one role. |
+| **Limits** | The only permissions possible there, whoever grants them. None checked: no limit. |
+
+Teams, channels and grids are the app's own data: Studio signs in to the app as you to manage them,
+so your account needs access to play it, and `manage_apps` in its organization for grids.
 
 ## For contributors
 
