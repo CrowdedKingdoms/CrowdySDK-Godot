@@ -91,6 +91,7 @@ from `src/`: `#include "core/conversions.h"`.
 | `kit_calls.h` | `KitCalls` (not a Godot class): a kit object's requests and listener events, held until its poll. |
 | **`studio/`** | **Crowdy Studio, in editor builds of Godot only ([docs/studio.md](../docs/studio.md)).** |
 | `crowdy_admin.*` | `CrowdyAdmin`: the management operations of CrowdyCPP's `admin()`, `exec()`, `teams()`, `channels()` and `gameApps()`, sent by operation name with CrowdyCPP's generated documents. The account's session sends most; an app token sends teams, channels and grids. |
+| `parallel_transport.*` | `make_parallel_transport()`: lets `CrowdyAdmin` send four requests at the same time, where CrowdyCPP's own worker sends one after another. |
 | `session_file_store.*` | `SessionFileStore` (not a Godot class): the developer's session in a file, encrypted with DPAPI on Windows. |
 
 `CrowdyAdmin` is registered only when Godot has the `editor` feature: export templates do not, so

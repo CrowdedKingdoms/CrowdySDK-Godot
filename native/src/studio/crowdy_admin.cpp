@@ -2,6 +2,7 @@
 
 #include "core/client_config.h"
 #include "core/conversions.h"
+#include "studio/parallel_transport.h"
 #include "studio/session_file_store.h"
 
 #include <crowdy/generated/operations.hpp>
@@ -23,6 +24,13 @@ using crowdy::graphql::GraphQLOutcome;
 // leaves the developer not knowing what is live: wait longer than a game would. Closing the
 // editor waits as long for a request in flight, so not much longer.
 constexpr long REQUEST_TIMEOUT_MS = 30000;
+
+// What both clients start from. Studio's pages read several things at once.
+crowdy::ClientConfig make_admin_config() {
+	crowdy::ClientConfig config = make_client_config();
+	config.asyncTransport = make_parallel_transport(config.transport);
+	return config;
+}
 
 // The document of an operation in the domains a developer manages; empty for any other.
 std::string_view document_of(std::string_view p_operation) {
@@ -59,7 +67,7 @@ Variant answer_of(const crowdy::graphql::Json &p_data) {
 } // namespace
 
 Ref<CrowdyAdmin> CrowdyAdmin::create(const String &p_api_url, const String &p_session_file) {
-	crowdy::ClientConfig config = make_client_config();
+	crowdy::ClientConfig config = make_admin_config();
 	config.httpUrl = to_std(p_api_url.strip_edges());
 	config.timeoutMs = REQUEST_TIMEOUT_MS;
 	config.tokenStore = std::make_shared<SessionFileStore>(p_session_file);
@@ -91,11 +99,15 @@ Ref<CrowdyRequest> CrowdyAdmin::request(const String &p_operation, const Diction
 
 Error CrowdyAdmin::enter_app(const Ref<CrowdyAppToken> &p_token) {
 	ERR_FAIL_COND_V_MSG(p_token.is_null(), ERR_INVALID_PARAMETER, "enter_app() needs the token of CrowdyIdentity.mint_app_token().");
+	const crowdy::domains::AppTokenResponse &token = p_token->get_response();
+	if (app_client && p_token->get_app_id() == app_id) {
+		app_client->setToken(token.token);
+		return OK;
+	}
 	leave_app();
 
-	const crowdy::domains::AppTokenResponse &token = p_token->get_response();
 	const std::string app_origin = token.applicationApiUrl.valueOrEmpty();
-	crowdy::ClientConfig config = make_client_config();
+	crowdy::ClientConfig config = make_admin_config();
 	// The app's data is served from its own datacenter.
 	config.httpUrl = app_origin.empty() ? p_token->get_issuing_origin() : app_origin;
 	app_client = std::make_unique<crowdy::CrowdyClient>(std::move(config));

@@ -78,6 +78,7 @@ add_library(crowdy_sdk SHARED
     src/kit/crowdy_room.cpp
     src/kit/crowdy_room_directory.cpp
     src/studio/crowdy_admin.cpp
+    src/studio/parallel_transport.cpp
     src/studio/session_file_store.cpp
 )
 

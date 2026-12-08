@@ -34,7 +34,7 @@
 			<return type="int" enum="Error" />
 			<param index="0" name="token" type="CrowdyAppToken" />
 			<description>
-				Connects to an app's own data with a token of [method CrowdyIdentity.mint_app_token], for [method request_in_app]. Leaves the app entered before.
+				Connects to an app's own data with a token of [method CrowdyIdentity.mint_app_token], for [method request_in_app]. Leaves the app entered before. Entering the same app again only replaces its token, and requests still open in it go on.
 			</description>
 		</method>
 		<method name="get_app_id" qualifiers="const">
@@ -66,7 +66,7 @@
 			<param index="0" name="operation" type="String" />
 			<param index="1" name="variables" type="Dictionary" default="{}" />
 			<description>
-				Sends a management [param operation] with the account's session. Fails with [code]INVALID_ARGUMENT[/code], sending nothing, when there is no such operation.
+				Sends a management [param operation] with the account's session. Requests sent without waiting for each other run at the same time, up to four, and may finish in any order. Fails with [code]INVALID_ARGUMENT[/code], sending nothing, when there is no such operation.
 			</description>
 		</method>
 		<method name="request_in_app">
