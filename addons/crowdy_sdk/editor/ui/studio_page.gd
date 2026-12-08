@@ -149,20 +149,20 @@ func show_status(text: String) -> void:
 	_status.text = text
 
 
-## Runs [param call], a coroutine that answers a [CrowdyResult], and shows its error. When the
+## Runs [param operation], a coroutine that answers a [CrowdyResult], and shows its error. When the
 ## account has to accept documents or give its age first, it asks and sends the call again.
-func send(call: Callable) -> CrowdyResult:
+func send(operation: Callable) -> CrowdyResult:
 	show_status("Working...")
-	var result: CrowdyResult = await call.call()
+	var result: CrowdyResult = await operation.call()
 	if result.error_code in _GATES and await gates.pass_gate(self, result):
-		result = await call.call()
+		result = await operation.call()
 	show_status("" if result.ok else "%s (%s)" % [result.error_message, result.error_code])
 	return result
 
 
 ## [method send] for a change: says [param done] and reloads the page when it succeeded.
-func change(call: Callable, done: String) -> CrowdyResult:
-	var result := await send(call)
+func change(operation: Callable, done: String) -> CrowdyResult:
+	var result := await send(operation)
 	if result.ok:
 		await refresh()
 		if _status.text.is_empty():

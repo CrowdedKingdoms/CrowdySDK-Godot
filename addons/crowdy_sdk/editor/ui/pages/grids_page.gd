@@ -129,6 +129,8 @@ func _load() -> bool:
 
 
 func _scan() -> void:
+	_table.clear()
+	_details.visible = false
 	var low: Variant = GridsApi.parse_chunk(_low.text)
 	var high: Variant = GridsApi.parse_chunk(_high.text)
 	if low == null or high == null:
@@ -184,7 +186,8 @@ func _show_grid(grid: Dictionary) -> void:
 	_group_keys.offer(_permission_keys, [])
 	if not _user_id.text.is_empty():
 		await _show_user()
-	await _show_group()
+	if _grid == grid:
+		await _show_group()
 
 
 func _on_save_open_pressed() -> void:
@@ -214,26 +217,29 @@ func _on_delete_pressed() -> void:
 
 
 func _show_user() -> void:
-	var result := await send(_grids.user_permissions.bind(_grid.gridId, _user_id.text.strip_edges()))
-	if result.ok:
+	var grid := _grid
+	var user_id := _user_id.text.strip_edges()
+	var result := await send(_grids.user_permissions.bind(grid.gridId, user_id))
+	if result.ok and _grid == grid and _user_id.text.strip_edges() == user_id:
 		_user_keys.check(result.data)
 
 
 func _on_user_pressed(granting: bool) -> void:
 	var user_id := _user_id.text.strip_edges()
 	var keys := _user_keys.checked_values()
-	var call := _grids.grant_to_user if granting else _grids.revoke_from_user
-	await _change_grant(granting, "player %s" % user_id, keys, call.bind(_grid.gridId, user_id, keys))
+	var operation := _grids.grant_to_user if granting else _grids.revoke_from_user
+	await _change_grant(granting, "player %s" % user_id, keys, operation.bind(_grid.gridId, user_id, keys))
 
 
 func _show_group() -> void:
 	if StudioForm.choice(_group) == null:
 		return
+	var grid := _grid
 	var group: Dictionary = StudioForm.choice(_group)
 	var api := _teams if group.kind == GroupsApi.TEAM else _channels
 	var roles := await send(api.roles.bind(group.id))
-	var grants := await send(_grids.group_grants.bind(_grid.gridId, group.id)) if roles.ok else roles
-	if not grants.ok:
+	var grants := await send(_grids.group_grants.bind(grid.gridId, group.id)) if roles.ok else roles
+	if not grants.ok or _grid != grid or StudioForm.choice(_group) != group:
 		return
 	var names := {_ALL_MEMBERS: "All members"}
 	for role: Dictionary in roles.data:
@@ -249,15 +255,15 @@ func _on_group_pressed(granting: bool) -> void:
 		return
 	var group: Dictionary = StudioForm.choice(_group)
 	var keys := _group_keys.checked_values()
-	var call := _grids.grant_to_group if granting else _grids.revoke_from_group
+	var operation := _grids.grant_to_group if granting else _grids.revoke_from_group
 	await _change_grant(granting, "%s (%s)" % [_group.text, _group_role.text], keys,
-			call.bind(_grid.gridId, group.id, keys, StudioForm.choice(_group_role)))
+			operation.bind(_grid.gridId, group.id, keys, StudioForm.choice(_group_role)))
 
 
-func _change_grant(granting: bool, who: String, keys: Array, call: Callable) -> void:
+func _change_grant(granting: bool, who: String, keys: Array, operation: Callable) -> void:
 	if keys.is_empty():
 		show_status("Check at least one permission.")
 		return
 	var action := "Grant" if granting else "Revoke"
 	if await confirm("%s on grid %s" % [action, _grid.gridId], "%s for %s: %s." % [action, who, ", ".join(keys)], action):
-		await change(call, "Done.")
+		await change(operation, "Done.")

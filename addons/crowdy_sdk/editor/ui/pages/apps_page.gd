@@ -74,8 +74,8 @@ func create_app() -> void:
 	if await Dialogs.ask(self, dialog):
 		var created := await send(_apps.create_app.bind(dialog.org_id, dialog.app_name, dialog.slug, dialog.datacenter, dialog.description))
 		if created.ok:
+			# Reloads the page, which then shows the new app as the chosen one.
 			session.app_id = created.data.appId
-			show_status("Created %s." % created.data.name)
 	dialog.queue_free()
 
 
