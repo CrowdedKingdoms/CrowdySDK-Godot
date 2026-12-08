@@ -60,6 +60,4 @@ func _save_password() -> void:
 func _sign_out_everywhere() -> void:
 	if not await confirm("Sign out everywhere", "Ends every session of this account, on every device and in every game, this one included.", "Sign out everywhere"):
 		return
-	var result := await send(func() -> CrowdyResult: return await session.identity.sign_out_everywhere().completed)
-	if result.ok:
-		session.sign_in_changed.emit()
+	await send(session.sign_out_everywhere)

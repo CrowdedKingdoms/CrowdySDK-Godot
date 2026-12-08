@@ -38,6 +38,8 @@ func _init(session: StudioSession) -> void:
 	_link.text_submitted.connect(_complete_link)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_status)
+	# Signed in another way, or left the environment the browser signs in to.
+	session.sign_in_changed.connect(func() -> void: _listener = null)
 
 
 func _process(_delta: float) -> void:
@@ -106,7 +108,6 @@ func _finish(request: CrowdyRequest) -> void:
 	var result := await _session.sign_in_with(request)
 	_status.text = "" if result.ok else _describe(result)
 	if result.ok:
-		_listener = null
 		_password.clear()
 		_link.clear()
 

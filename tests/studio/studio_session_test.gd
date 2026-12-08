@@ -46,6 +46,38 @@ func test_changing_environment_forgets_the_app() -> void:
 	assert_str(_session.app_id).is_empty()
 
 
+func test_calls_still_open_when_the_environment_changes_are_answered() -> void:
+	await _sign_in()
+	_platform.answers["MyApps"] = FakePlatform.refusal("UNAUTHENTICATED")
+	var other: FakePlatform = auto_free(FakePlatform.new())
+	add_child(other)
+	var codes := []
+	var in_account := func() -> void: codes.append((await _session.request("MyApps")).error_code)
+	var in_app := func() -> void: codes.append((await _session.request_in_app("Teams")).error_code)
+	in_account.call()
+	in_app.call()
+
+	_session.use_backend(other.url)
+	await _sign_in()
+	for i in 30:
+		await get_tree().process_frame
+	assert_array(codes).contains_exactly_in_any_order(["UNAUTHENTICATED", "CANCELLED"])
+	# The refusal was about the environment left, not this one.
+	assert_bool(_session.is_signed_in()).is_true()
+
+
+func test_another_account_gets_its_own_app_token() -> void:
+	await _sign_in()
+	_platform.answers.merge({"Teams": [], "LogoutAllDevices": true})
+	await _session.request_in_app("Teams")
+	assert_bool((await _session.sign_out_everywhere()).ok).is_true()
+	assert_bool(_session.is_signed_in()).is_false()
+	await _sign_in()
+	await _session.request_in_app("Teams")
+	assert_array(_platform.operations()).is_equal(
+			["Login", "MintAppToken", "Teams", "LogoutAllDevices", "Login", "MintAppToken", "Teams"])
+
+
 func test_an_expired_session_signs_out() -> void:
 	await _sign_in()
 	_platform.answers["MyApps"] = FakePlatform.refusal("UNAUTHENTICATED")

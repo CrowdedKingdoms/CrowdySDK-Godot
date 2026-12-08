@@ -24,9 +24,14 @@ var api_url: String
 var identity: CrowdyIdentity:
 	get: return _admin.get_identity()
 
+## The environment worked with now, one of [member _admins].
 var _admin: CrowdyAdmin
+## Every environment used since the start, by address. One that was left stays here, so that calls
+## still open in it are answered: a page would wait for them forever.
+var _admins: Dictionary[String, CrowdyAdmin] = {}
+## Those a token is being minted in.
+var _entering_app: Array[CrowdyAdmin] = []
 var _directory: String
-var _entering_app := false
 
 
 ## Where sessions are kept: the user's own settings folder, so that no project can commit one.
@@ -45,14 +50,16 @@ func _init(initial_api_url: String, initial_app_id := "", directory := default_d
 func use_backend(url: String) -> void:
 	api_url = url
 	app_id = ""
-	_admin = CrowdyAdmin.create(url, _session_file(url))
-	_entering_app = false
-	_app_entered.emit()
+	if not _admins.has(url):
+		_admins[url] = CrowdyAdmin.create(url, _session_file(url))
+	_admin = _admins[url]
 	sign_in_changed.emit()
 
 
 func poll() -> void:
-	_admin.poll()
+	# A script reacting to an answer may change the environment, which adds one.
+	for admin: CrowdyAdmin in _admins.values():
+		admin.poll()
 
 
 func is_signed_in() -> bool:
@@ -63,6 +70,8 @@ func is_signed_in() -> bool:
 func sign_in_with(signing_in: CrowdyRequest) -> CrowdyResult:
 	var result: CrowdyResult = await signing_in.completed
 	if result.ok:
+		# The app token is of the account before.
+		_admin.leave_app()
 		sign_in_changed.emit()
 	return result
 
@@ -74,10 +83,21 @@ func sign_out() -> void:
 	sign_in_changed.emit()
 
 
+## Ends every session of the account, on every device. The local one ends only if that succeeded.
+func sign_out_everywhere() -> CrowdyResult:
+	var admin := _admin
+	var result: CrowdyResult = await admin.get_identity().sign_out_everywhere().completed
+	if result.ok:
+		admin.leave_app()
+		sign_in_changed.emit()
+	return result
+
+
 ## Sends a management operation with the account's session.
 func request(operation: String, variables := {}) -> CrowdyResult:
-	var result: CrowdyResult = await _admin.request(operation, variables).completed
-	if result.error_code == "UNAUTHENTICATED" and is_signed_in():
+	var admin := _admin
+	var result: CrowdyResult = await admin.request(operation, variables).completed
+	if result.error_code == "UNAUTHENTICATED" and admin == _admin and is_signed_in():
 		sign_out()
 	return result
 
@@ -105,16 +125,15 @@ func request_in_app(operation: String, variables := {}) -> CrowdyResult:
 func _enter_app(id: String) -> CrowdyResult:
 	var admin := _admin
 	# Entering again would cancel what another page is waiting for.
-	while _entering_app:
+	while admin in _entering_app:
 		await _app_entered
 	if admin == _admin and admin.get_app_id() != id:
-		_entering_app = true
+		_entering_app.append(admin)
 		var minted: CrowdyResult = await admin.get_identity().mint_app_token(id).completed
-		if admin == _admin:
-			if minted.ok:
-				admin.enter_app(minted.data)
-			_entering_app = false
-			_app_entered.emit()
+		_entering_app.erase(admin)
+		if minted.ok:
+			admin.enter_app(minted.data)
+		_app_entered.emit()
 		if not minted.ok:
 			return minted
 	if admin != _admin or id != app_id:

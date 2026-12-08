@@ -64,6 +64,20 @@ func test_a_page_that_cannot_load_shows_nothing_of_the_earlier_app() -> void:
 	assert_str(page._status.text).contains("No permission.")
 
 
+func test_a_page_loads_again_when_the_environment_changes_while_it_loads() -> void:
+	var page := await _open("Setup")
+	var other: FakePlatform = auto_free(FakePlatform.new())
+	other.answers["AvailableLoginProviders"] = []
+	add_child(other)
+	page.refresh()
+	assert_bool(page._loading).is_true()
+	_session.use_backend(other.url)
+	for i in 60:
+		await get_tree().process_frame
+	assert_bool(page._loading).is_false()
+	assert_bool(page._sign_in.visible).is_true()
+
+
 func test_a_version_is_activated_only_once_confirmed() -> void:
 	_platform.answers["ExecActivateVersion"] = SampleApp.answers.ExecAppStatus
 	var page := await _open("Server Compute")
