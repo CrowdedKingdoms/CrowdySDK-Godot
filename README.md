@@ -53,5 +53,5 @@ hubs with two accounts (see [hubs/README.md](hubs/README.md)); `tools/studio_che
 everything Crowdy Studio shows of the project's app, with the account signed in on the editor's
 Crowdy Studio tab, and changes nothing.
 
-On Linux, build with `native/build_linux.sh`. Details in [native/README.md](native/README.md).
+On Linux, build with `native/build_linux.sh` (not yet run on a Linux system). Details in [native/README.md](native/README.md).
 Run the demos by opening this folder in Godot.

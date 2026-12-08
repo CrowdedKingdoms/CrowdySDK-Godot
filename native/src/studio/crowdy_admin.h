@@ -22,8 +22,8 @@ namespace crowdy_godot {
 //
 // Operations are named as CrowdyCPP names them (crowdy/generated/operations.hpp) and sent with
 // its generated documents. There are some eighty of them, all "variables in, JSON out", so one
-// call takes the name instead of one method wrapping each; what Studio uses is listed, with its
-// arguments, in addons/crowdy_sdk/editor/studio_api.gd.
+// call takes the name instead of one method wrapping each; those Studio uses, with their
+// arguments, are in addons/crowdy_sdk/editor/platform/*_api.gd.
 //
 // The platform has two kinds of sign-in. Most management takes the account's session, which
 // request() sends. Teams, channels and grids belong to one app's game data and take an app

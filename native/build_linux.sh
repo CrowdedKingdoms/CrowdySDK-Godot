@@ -20,7 +20,9 @@ if [[ ! -f "$toolchain" ]]; then
     exit 1
 fi
 
-cmake -S "$native_dir" -B "$build_dir"     -DCMAKE_TOOLCHAIN_FILE="$toolchain"     -DCMAKE_BUILD_TYPE="$config"
+cmake -S "$native_dir" -B "$build_dir" \
+    -DCMAKE_TOOLCHAIN_FILE="$toolchain" \
+    -DCMAKE_BUILD_TYPE="$config"
 cmake --build "$build_dir" --parallel
 
 echo "Built into $(cd "$native_dir/../addons/crowdy_sdk/bin" && pwd)"

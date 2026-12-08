@@ -36,7 +36,8 @@ not reload the library while running. The extension targets the Godot 4.7 API
 
 ## Build (Linux)
 
-x86_64 only. On Windows, run these in WSL. On Ubuntu 24.04:
+x86_64 only. **Not yet run on a Linux system**: expect to fix what the first build finds, then remove
+this line. On Windows, run these in WSL. On Ubuntu 24.04:
 
 ```bash
 sudo apt install build-essential cmake git python3 curl zip unzip tar pkg-config autoconf automake libtool
