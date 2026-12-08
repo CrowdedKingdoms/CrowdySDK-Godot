@@ -48,17 +48,20 @@ func _load() -> bool:
 	if session.app_id != _app_id:
 		_app_id = session.app_id
 		_offset = 0
-	var tiers := await send(_access.tiers.bind(session.app_id))
-	var members := await send(_access.organization_members.bind(session.app_id)) if tiers.ok else tiers
-	var players := await send(_access.players.bind(session.app_id, _PAGE_SIZE, _offset)) if members.ok else members
-	if not players.ok:
+	var answers := await send_all([
+		_access.tiers.bind(session.app_id),
+		_access.organization_members.bind(session.app_id),
+		_access.players.bind(session.app_id, _PAGE_SIZE, _offset),
+	])
+	if not answers.ok:
 		return false
-	_show_choices(tiers.data, members.data)
-	_players.show_rows(players.data, func(player: Dictionary) -> Array:
+	_show_choices(answers.data[0], answers.data[1])
+	var players: Array = answers.data[2]
+	_players.show_rows(players, func(player: Dictionary) -> Array:
 		return [player.userId, _tier_names.get(player.tierId, player.tierId), player.status, player.grantedBy,
 				StudioTable.time_of(player.createdAt), StudioTable.time_of(player.expiresAt)])
 	_previous.disabled = _offset == 0
-	_next.disabled = players.data.size() < _PAGE_SIZE
+	_next.disabled = players.size() < _PAGE_SIZE
 	_revoke.disabled = true
 	return true
 

@@ -28,13 +28,18 @@ func _init(studio_session: StudioSession, account_gates: AccountGates) -> void:
 
 
 func _load() -> bool:
-	var versions := await send(_compute.versions.bind(session.app_id))
-	if not versions.ok:
+	var type: String = StudioForm.choice(_type)
+	var answers := await send_all([
+		_compute.versions.bind(session.app_id),
+		_compute.logs.bind(session.app_id, type, StudioForm.choice(_level)),
+	])
+	if not answers.ok:
 		return false
-	var types := ComputeApi.types_of(ComputeApi.active_of(versions.data)).keys()
+	var types := ComputeApi.types_of(ComputeApi.active_of(answers.data[0])).keys()
 	StudioForm.fill_choice(_type, [_ALL] + types, ["All"] + types)
-	var lines := await send(_compute.logs.bind(session.app_id, StudioForm.choice(_type), StudioForm.choice(_level)))
-	if lines.ok:
-		_lines.show_rows(lines.data, func(line: Dictionary) -> Array:
-			return [StudioTable.time_of(line.at), ComputeApi.LOG_LEVELS[line.level], line.nodeType, line.key, line.text])
+	if StudioForm.choice(_type) != type:
+		# The app has no such type now, so all are chosen and these lines are not theirs.
+		refresh()
+	_lines.show_rows(answers.data[1], func(line: Dictionary) -> Array:
+		return [StudioTable.time_of(line.at), ComputeApi.LOG_LEVELS[line.level], line.nodeType, line.key, line.text])
 	return true

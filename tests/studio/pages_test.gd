@@ -53,6 +53,46 @@ func test_every_page_shows_the_app() -> void:
 		assert_bool(page._scroll.visible).is_true()
 
 
+func test_a_page_asks_everything_at_once() -> void:
+	await _open("Apps")
+	_platform.requests.clear()
+	_platform.latency_msec = 60_000
+	_studio.open_page("Access tiers")
+	for i in 60:
+		await get_tree().process_frame
+	assert_array(_platform.operations()).contains_exactly_in_any_order(
+			["RuntimePermissions", "AppAccessTiers", "AppFeatures", "TierFeatures"])
+	_platform.latency_msec = 0
+	var page := await _open("Access tiers")
+	assert_array(page._permission_keys).is_equal(SampleApp.answers.RuntimePermissions)
+	assert_str(page._tiers._items()[0].get_text(0)).is_equal("Free")
+
+
+func test_one_refused_read_is_shown_and_hides_the_page() -> void:
+	_platform.answers["AppFeatures"] = FakePlatform.refusal("FORBIDDEN", "No permission.")
+	var page := await _open("Access tiers")
+	assert_str(page._status.text).contains("No permission.")
+	assert_bool(page._scroll.visible).is_false()
+
+
+func test_logs_of_a_type_that_is_gone_become_those_of_all() -> void:
+	var page := await _open("Hub logs")
+	page._type.select(page._type.item_count - 1)
+	assert_str(page._type.get_selected_metadata()).is_not_empty()
+	_platform.answers["ExecVersions"] = []
+	await _open("Hub logs")
+	assert_str(page._type.get_selected_metadata()).is_empty()
+	assert_bool(_platform.variables_of("ExecLogs").has("nodeType")).is_false()
+
+
+func test_an_app_of_another_organization_has_no_settings() -> void:
+	_session.app_id = "85"
+	var page := await _open("Apps")
+	assert_bool(page._scroll.visible).is_true()
+	assert_bool(page._details.visible).is_false()
+	assert_str(page._status.text).contains("App 85 is not one of")
+
+
 func test_nothing_is_sent_until_studio_is_opened() -> void:
 	await _open("Apps")
 	var sent := _platform.requests.size()

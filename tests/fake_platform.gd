@@ -15,6 +15,8 @@ var answers := {
 }
 ## Every request in order: [code]{operation, variables, authorization}[/code].
 var requests: Array[Dictionary] = []
+## How long an answer takes after its request.
+var latency_msec := 0
 var url: String:
 	get: return "http://127.0.0.1:%d" % _server.get_local_port()
 
@@ -22,6 +24,8 @@ var _server := TCPServer.new()
 var _connections: Array[StreamPeerTCP] = []
 ## What each connection has sent of its current request, by index in [member _connections].
 var _received: Array[PackedByteArray] = []
+## Not sent yet: [code]{connection, response, asked_msec}[/code] each.
+var _responses: Array[Dictionary] = []
 
 
 ## An answer that refuses with the platform's error [param code].
@@ -45,6 +49,10 @@ func _process(_delta: float) -> void:
 		if available > 0:
 			_received[i].append_array(_connections[i].get_data(available)[1])
 			_answer_complete_request(i)
+	var is_due := func(entry: Dictionary) -> bool: return Time.get_ticks_msec() - entry.asked_msec >= latency_msec
+	for entry: Dictionary in _responses.filter(is_due):
+		_responses.erase(entry)
+		_send(entry.connection, entry.response)
 
 
 ## The operations sent so far, in order.
@@ -77,8 +85,12 @@ func _answer_complete_request(index: int) -> void:
 	var body: Dictionary = JSON.parse_string(_received[index].slice(body_start, body_start + body_size).get_string_from_utf8())
 	_received[index] = PackedByteArray()
 	var response := JSON.stringify(_response_to(body, _header(headers, "authorization"))).to_utf8_buffer()
-	_connections[index].put_data(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n" % response.size()).to_utf8_buffer())
-	_connections[index].put_data(response)
+	_responses.append({"connection": _connections[index], "response": response, "asked_msec": Time.get_ticks_msec()})
+
+
+func _send(connection: StreamPeerTCP, response: PackedByteArray) -> void:
+	connection.put_data(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n" % response.size()).to_utf8_buffer())
+	connection.put_data(response)
 
 
 func _response_to(body: Dictionary, authorization: String) -> Dictionary:

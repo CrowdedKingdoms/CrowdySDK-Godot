@@ -69,19 +69,22 @@ func _build_features(tab: VBoxContainer) -> void:
 
 
 func _load() -> bool:
-	var keys := await send(_access.permission_keys)
-	var tiers := await send(_access.tiers.bind(session.app_id)) if keys.ok else keys
-	var features := await send(_access.features.bind(session.app_id)) if tiers.ok else tiers
-	var tier_features := await send(_access.tier_features.bind(session.app_id)) if features.ok else features
-	if not tier_features.ok:
+	var answers := await send_all([
+		_access.permission_keys,
+		_access.tiers.bind(session.app_id),
+		_access.features.bind(session.app_id),
+		_access.tier_features.bind(session.app_id),
+	])
+	if not answers.ok:
 		return false
-	_permission_keys = keys.data
-	_tier_features = tier_features.data
-	_tiers.show_rows(tiers.data, func(tier: Dictionary) -> Array:
+	_permission_keys = answers.data[0]
+	var features: Array = answers.data[2]
+	_tier_features = answers.data[3]
+	_tiers.show_rows(answers.data[1], func(tier: Dictionary) -> Array:
 		return [tier.name, tier.tierOrder, "Yes" if tier.isDefault else "", "Yes" if tier.isFree else "",
 				tier.status, tier.permissionKeys])
-	_features.offer(features.data.map(func(feature: Dictionary) -> String: return feature.featureKey), [],
-			features.data.map(_describe_feature))
+	_features.offer(features.map(func(feature: Dictionary) -> String: return feature.featureKey), [],
+			features.map(_describe_feature))
 	# The tier that was edited, as it is now.
 	_tiers.choose("tierId", _tier.get("tierId", ""))
 	_edit(_tiers.chosen())

@@ -16,6 +16,8 @@ const _GATES := ["AGE_REQUIRED", "LEGAL_ACCEPTANCE_REQUIRED"]
 ## What a page needs before it can load; until then it says what is missing.
 enum Needs { NOTHING, SIGN_IN, APP }
 
+signal _answered
+
 var session: StudioSession
 var gates: AccountGates
 
@@ -160,6 +162,13 @@ func send(operation: Callable) -> CrowdyResult:
 	return result
 
 
+## [method send] for several reads that do not need each other's answers. They are sent together, so
+## they take as long as the slowest one. Its data is an array with the data of each, in order; it
+## fails as the first of them that failed.
+func send_all(operations: Array[Callable]) -> CrowdyResult:
+	return await send(_call_all.bind(operations))
+
+
 ## [method send] for a change: says [param done] and reloads the page when it succeeded.
 func change(operation: Callable, done: String) -> CrowdyResult:
 	var result := await send(operation)
@@ -172,6 +181,22 @@ func change(operation: Callable, done: String) -> CrowdyResult:
 
 func confirm(title: String, text: String, action: String) -> bool:
 	return await Dialogs.confirm(self, title, text, action)
+
+
+func _call_all(operations: Array[Callable]) -> CrowdyResult:
+	var results: Array[CrowdyResult] = []
+	results.resize(operations.size())
+	var keep_result := func(index: int) -> void:
+		results[index] = await operations[index].call()
+		_answered.emit()
+	for i in operations.size():
+		keep_result.call(i)
+	while null in results:
+		await _answered
+	for result in results:
+		if not result.ok:
+			return result
+	return CrowdyResult.success(results.map(func(result: CrowdyResult) -> Variant: return result.data))
 
 
 func _missing() -> String:

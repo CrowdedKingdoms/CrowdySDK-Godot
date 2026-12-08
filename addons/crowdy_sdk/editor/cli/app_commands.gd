@@ -58,7 +58,8 @@ func _who_am_i(_options: Dictionary) -> CrowdyResult:
 
 func _list_apps(_options: Dictionary) -> CrowdyResult:
 	var memberships := await _apps.organizations()
-	return await _apps.apps(memberships.data) if memberships.ok else memberships
+	var apps := await _apps.apps() if memberships.ok else memberships
+	return CrowdyResult.success(AppsApi.managed(apps.data, memberships.data)) if apps.ok else apps
 
 
 func _create_app(options: Dictionary) -> CrowdyResult:

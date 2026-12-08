@@ -31,6 +31,8 @@ var _admin: CrowdyAdmin
 var _admins: Dictionary[String, CrowdyAdmin] = {}
 ## Those a token is being minted in.
 var _entering_app: Array[CrowdyAdmin] = []
+## The last one minted, which calls on an app's data are sent with.
+var _app_token: CrowdyAppToken
 var _directory: String
 
 
@@ -109,36 +111,40 @@ func request_in_app(operation: String, variables := {}) -> CrowdyResult:
 	if app_id.is_empty():
 		return CrowdyResult.failure("INVALID_ARGUMENT", "Choose an app first.")
 	var admin := _admin
-	var entered := await _enter_app(app_id)
+	var id := app_id
+	var entered := await _enter_app(id)
 	if not entered.ok:
 		return entered
 	var result: CrowdyResult = await admin.request_in_app(operation, variables).completed
 	if result.error_code == "UNAUTHENTICATED" and admin == _admin:
-		admin.leave_app()
-		entered = await _enter_app(app_id)
+		entered = await _enter_app(id, entered.data)
 		if not entered.ok:
 			return entered
 		result = await admin.request_in_app(operation, variables).completed
 	return result
 
 
-func _enter_app(id: String) -> CrowdyResult:
+## Answers the token of the app [param id] that a call is then sent with. It is minted when there is
+## none, or when it is still [param refused]: of calls sent together with an expired one, the first
+## that is refused gets the new token for all.
+func _enter_app(id: String, refused: CrowdyAppToken = null) -> CrowdyResult:
 	var admin := _admin
 	# Entering again would cancel what another page is waiting for.
 	while admin in _entering_app:
 		await _app_entered
-	if admin == _admin and admin.get_app_id() != id:
+	if admin == _admin and (admin.get_app_id() != id or _app_token == refused):
 		_entering_app.append(admin)
 		var minted: CrowdyResult = await admin.get_identity().mint_app_token(id).completed
 		_entering_app.erase(admin)
 		if minted.ok:
 			admin.enter_app(minted.data)
+			_app_token = minted.data
 		_app_entered.emit()
 		if not minted.ok:
 			return minted
 	if admin != _admin or id != app_id:
 		return CrowdyResult.failure("CANCELLED", "The app was changed before the call was sent.")
-	return CrowdyResult.success()
+	return CrowdyResult.success(_app_token)
 
 
 func _session_file(url: String) -> String:

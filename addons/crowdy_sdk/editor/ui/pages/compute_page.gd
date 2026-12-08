@@ -35,20 +35,18 @@ func _init(studio_session: StudioSession, account_gates: AccountGates) -> void:
 
 
 func _load() -> bool:
-	var status := await send(_compute.status.bind(session.app_id))
-	if not status.ok:
+	var answers := await send_all([_compute.status.bind(session.app_id), _compute.versions.bind(session.app_id)])
+	if not answers.ok:
 		return false
-	var versions := await send(_compute.versions.bind(session.app_id))
-	if not versions.ok:
-		return false
-	_status_data = status.data
+	_status_data = answers.data[0]
+	var versions: Array = answers.data[1]
 	_app_state.text = _describe_app()
-	var types := ComputeApi.types_of(ComputeApi.active_of(versions.data))
+	var types := ComputeApi.types_of(ComputeApi.active_of(versions))
 	_types.show_rows(types.keys().map(func(type: String) -> Dictionary: return {"name": type, "entry": types[type]}),
 		func(row: Dictionary) -> Array:
 			return [row.name, row.entry.get("kind"), row.entry.get("parent"),
 					"Yes" if row.entry.get("client", false) else "No", "Off" if _is_off(row.name) else "On"])
-	_versions.show_rows(versions.data, func(version: Dictionary) -> Array:
+	_versions.show_rows(versions, func(version: Dictionary) -> Array:
 		return [version.version, StudioTable.time_of(version.createdAt), version.createdBy, version.types,
 				"Active" if version.active else ""])
 	_update_buttons()

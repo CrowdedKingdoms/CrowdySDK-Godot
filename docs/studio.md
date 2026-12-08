@@ -163,5 +163,8 @@ and a chunk is `x,y,z`. `--kind` is `team` or `channel`. A limit of 0 in a polic
 Every call goes through `studio_session.gd` and the native `CrowdyAdmin`, which sends CrowdyCPP's
 generated operations by name, so no GraphQL is written here.
 
+Every call is a round trip to the platform, so a page reads what it shows with one `send_all()`, which
+sends its calls together. Use `send()` after another only when a call needs the earlier answer.
+
 `tests/fake_platform.gd` stands in for the platform in the tests of `tests/studio/`. To check Studio
 against the real one, run `tools/studio_check.tscn`: it reads everything and changes nothing.

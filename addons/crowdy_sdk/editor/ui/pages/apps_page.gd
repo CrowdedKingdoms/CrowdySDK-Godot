@@ -63,14 +63,14 @@ func _init(studio_session: StudioSession, account_gates: AccountGates) -> void:
 
 ## Asks for a new app, creates it and makes it the one Studio works on.
 func create_app() -> void:
-	var memberships := await send(_apps.organizations)
-	var datacenters := await send(_apps.datacenters) if memberships.ok else memberships
-	if not datacenters.ok:
+	var answers := await send_all([_apps.organizations, _apps.datacenters])
+	if not answers.ok:
 		return
-	if memberships.data.is_empty():
+	var memberships: Array = answers.data[0]
+	if memberships.is_empty():
 		show_status("You belong to no organization. Create one in the web console, then press Refresh.")
 		return
-	var dialog := CreateAppDialog.new(memberships.data, datacenters.data)
+	var dialog := CreateAppDialog.new(memberships, answers.data[1])
 	if await Dialogs.ask(self, dialog):
 		var created := await send(_apps.create_app.bind(dialog.org_id, dialog.app_name, dialog.slug, dialog.datacenter, dialog.description))
 		if created.ok:
@@ -80,19 +80,17 @@ func create_app() -> void:
 
 
 func _load() -> bool:
-	var memberships := await send(_apps.organizations)
-	if not memberships.ok:
+	var answers := await send_all([_apps.organizations, _apps.apps, _read_datacenter])
+	if not answers.ok:
 		return false
-	var apps := await send(_apps.apps.bind(memberships.data))
-	if not apps.ok:
-		return false
-	_memberships = memberships.data
-	_all_apps = apps.data
+	_memberships = answers.data[0]
+	_all_apps = AppsApi.managed(answers.data[1], _memberships)
+	_datacenter.text = answers.data[2]
 	StudioForm.fill_choice(_org_filter,
 			[_ALL] + _memberships.map(func(membership: Dictionary) -> String: return membership.org.orgId),
 			["All organizations"] + _memberships.map(func(membership: Dictionary) -> String: return membership.org.name))
 	_show_apps()
-	await _load_details()
+	_show_details()
 	return true
 
 
@@ -108,18 +106,22 @@ func _show_apps() -> void:
 	_table.choose("appId", session.app_id)
 
 
-func _load_details() -> void:
-	_details.visible = false
+## The chosen app's datacenter; empty when it cannot be read, which is no reason to list no apps.
+func _read_datacenter() -> CrowdyResult:
 	if session.app_id.is_empty():
+		return CrowdyResult.success("")
+	var datacenter := await _apps.datacenter_of(session.app_id)
+	return datacenter if datacenter.ok else CrowdyResult.success("")
+
+
+func _show_details() -> void:
+	var chosen := _all_apps.filter(func(app: Dictionary) -> bool: return app.appId == session.app_id)
+	_details.visible = not chosen.is_empty()
+	if chosen.is_empty():
+		if not session.app_id.is_empty():
+			show_status("App %s is not one of your organizations' apps on this environment." % session.app_id)
 		return
-	var result := await send(_apps.app.bind(session.app_id))
-	if not result.ok:
-		return
-	if result.data == null:
-		show_status("There is no app %s on this environment." % session.app_id)
-		return
-	var app: Dictionary = result.data
-	_details.visible = true
+	var app: Dictionary = chosen[0]
 	_address.text = StudioTable.text_of(app.applicationApiUrl)
 	_name.text = app.name
 	_description.text = StudioTable.text_of(app.description)
@@ -128,8 +130,6 @@ func _load_details() -> void:
 	_app_status.select(-1)
 	StudioForm.choose(_app_status, app.status)
 	_archive.disabled = app.status == _ARCHIVED
-	var datacenter := await send(_apps.datacenter_of.bind(app.appId))
-	_datacenter.text = datacenter.data if datacenter.ok else ""
 
 
 func _save() -> void:

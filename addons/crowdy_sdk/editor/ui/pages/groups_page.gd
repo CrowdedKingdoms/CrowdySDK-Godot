@@ -118,15 +118,15 @@ func _build_settings(tab: VBoxContainer) -> void:
 
 
 func _load() -> bool:
-	var groups := await send(_groups.groups)
-	var policy := await send(_groups.policy) if groups.ok else groups
-	if not policy.ok:
+	var answers := await send_all([_groups.groups, _groups.policy])
+	if not answers.ok:
 		return false
-	StudioForm.choose(_creation_policy, policy.data.creationPolicy)
-	StudioForm.choose(_default_membership, policy.data.defaultMembershipPolicy)
-	_max_members.value = policy.data.maxMembers if policy.data.maxMembers != null else 0
-	_max_groups.value = policy.data.maxGroupsPerUser if policy.data.maxGroupsPerUser != null else 0
-	_table.show_rows(groups.data, func(group: Dictionary) -> Array:
+	var policy: Dictionary = answers.data[1]
+	StudioForm.choose(_creation_policy, policy.creationPolicy)
+	StudioForm.choose(_default_membership, policy.defaultMembershipPolicy)
+	_max_members.value = policy.maxMembers if policy.maxMembers != null else 0
+	_max_groups.value = policy.maxGroupsPerUser if policy.maxGroupsPerUser != null else 0
+	_table.show_rows(answers.data[0], func(group: Dictionary) -> Array:
 		return [group.name, group.description, group.membershipPolicy, group.status, group.groupId])
 	_table.choose("groupId", _group.get("groupId", ""))
 	await _show_group(_table.chosen())
@@ -164,24 +164,24 @@ func _show_group(group: Dictionary) -> void:
 	_group = group
 	if group.is_empty():
 		return
-	var roles := await send(_groups.roles.bind(group.groupId))
-	var members := await send(_groups.members.bind(group.groupId)) if roles.ok else roles
+	var answers := await send_all([_groups.roles.bind(group.groupId), _groups.members.bind(group.groupId)])
 	# Another may have been chosen meanwhile.
-	if not members.ok or _group != group:
+	if not answers.ok or _group != group:
 		return
+	var roles: Array = answers.data[0]
 	_details.visible = true
 	_details_title.text = group.name
 	_name.text = group.name
 	_description.text = StudioTable.text_of(group.description)
 	StudioForm.choose(_membership, group.membershipPolicy)
 
-	_members.show_rows(members.data, func(member: Dictionary) -> Array:
+	_members.show_rows(answers.data[1], func(member: Dictionary) -> Array:
 		return [member.userId, member.status, member.roles.map(_name_of), StudioTable.time_of(member.createdAt)])
 	_members.choose("userId", _user_id.text)
-	_member_roles.offer(roles.data.map(_id_of), [], roles.data.map(_name_of))
+	_member_roles.offer(roles.map(_id_of), [], roles.map(_name_of))
 	_show_member(_members.chosen())
 
-	_roles.show_rows(roles.data, func(role: Dictionary) -> Array:
+	_roles.show_rows(roles, func(role: Dictionary) -> Array:
 		return [role.roleName, role.rank, "Platform" if role.isSystem else "You", role.permissions])
 	_roles.choose("groupRoleId", _role.get("groupRoleId", ""))
 	_edit_role(_roles.chosen())

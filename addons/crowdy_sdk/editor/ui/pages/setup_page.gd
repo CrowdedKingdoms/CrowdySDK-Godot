@@ -54,19 +54,22 @@ func _load() -> bool:
 		_sign_in.load_providers()
 		return true
 
-	var profile := await send(func() -> CrowdyResult: return await session.identity.fetch_profile().completed)
-	if profile.ok:
-		_account.text = "Signed in as %s (%s)." % [profile.data.gamertag, profile.data.email]
-	var memberships := await send(_apps.organizations)
-	if not memberships.ok:
+	var answers := await send_all([
+		func() -> CrowdyResult: return await session.identity.fetch_profile().completed,
+		_apps.organizations,
+		_apps.apps,
+	])
+	if not answers.ok:
+		# Not the name of the account before.
+		_account.text = "Signed in."
 		return true
-	var apps := await send(_apps.apps.bind(memberships.data))
-	if not apps.ok:
-		return true
-	var ids: Array = apps.data.map(func(app: Dictionary) -> String: return app.appId)
-	StudioForm.fill_choice(_app, ids, apps.data.map(func(app: Dictionary) -> String: return "%s (%s)" % [app.name, app.appId]))
+	_account.text = "Signed in as %s (%s)." % [answers.data[0].gamertag, answers.data[0].email]
+	var memberships: Array = answers.data[1]
+	var apps := AppsApi.managed(answers.data[2], memberships)
+	var ids := apps.map(func(app: Dictionary) -> String: return app.appId)
+	StudioForm.fill_choice(_app, ids, apps.map(func(app: Dictionary) -> String: return "%s (%s)" % [app.name, app.appId]))
 	_app.select(ids.find(session.app_id))
 	if ids.is_empty():
-		show_status("Your organizations have no apps yet: create one." if not memberships.data.is_empty() \
+		show_status("Your organizations have no apps yet: create one." if not memberships.is_empty() \
 				else "You belong to no organization. Create one in the web console, then press Refresh.")
 	return true

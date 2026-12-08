@@ -47,14 +47,11 @@ func _load() -> bool:
 	_build.disabled = true
 	_types.clear()
 	var project: HubProject = HubProject.of_open_project()
-	var pack := await send(_compute.starters.bind(session.app_id))
-	if not pack.ok:
+	var answers := await send_all([_compute.starters.bind(session.app_id), _compute.versions.bind(session.app_id)])
+	if not answers.ok:
 		return false
-	var versions := await send(_compute.versions.bind(session.app_id))
-	if not versions.ok:
-		return false
-	_plan = HubPlan.new(pack.data, project)
-	_live_types = ComputeApi.types_of(ComputeApi.active_of(versions.data)).keys()
+	_plan = HubPlan.new(answers.data[0], project)
+	_live_types = ComputeApi.types_of(ComputeApi.active_of(answers.data[1])).keys()
 	_types.show_rows(_plan.available_types(), func(type: Dictionary) -> Array:
 		return [type.name, type.source, "Yes" if type.name in _live_types else "", type.description])
 	var wanted := _plan.default_types(_live_types)

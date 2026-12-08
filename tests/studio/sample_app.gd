@@ -20,11 +20,10 @@ static var answers := {
 	"AvailableLoginProviders": [],
 	"MyOrganizations": [{"org": {"orgId": "1", "name": "My Org", "slug": "my-org"}, "permissions": []}],
 	"MyApps": [
-		{"appId": APP_ID, "orgId": "1", "name": "Board games", "slug": "board-games", "status": "LIVE", "visibility": "UNLISTED"},
-		{"appId": "84", "orgId": "1", "name": "RTS", "slug": "rts", "status": "DRAFT", "visibility": "PRIVATE"},
+		{"appId": APP_ID, "orgId": "1", "name": "Board games", "slug": "board-games", "status": "LIVE", "visibility": "UNLISTED", "description": null, "applicationApiUrl": "https://ck-va.dev.crowdedkingdoms.com"},
+		{"appId": "84", "orgId": "1", "name": "RTS", "slug": "rts", "status": "DRAFT", "visibility": "PRIVATE", "description": null, "applicationApiUrl": null},
 		{"appId": "85", "orgId": "9", "name": "Not mine", "slug": "x", "status": "LIVE", "visibility": "PUBLIC"},
 	],
-	"App": {"appId": APP_ID, "orgId": "1", "name": "Board games", "slug": "board-games", "status": "LIVE", "visibility": "UNLISTED", "description": null, "applicationApiUrl": "https://ck-va.dev.crowdedkingdoms.com"},
 	"AppDiscovery": [{"datacenterCode": "va"}],
 	"PlaceableDatacenters": {"datacenters": [{"code": "va", "placeable": true, "serving": "SERVING"}]},
 	"ExecAppStatus": {"activeVersion": 3, "disabled": false, "disabledTypes": ["ranked"], "budgetPaused": false, "budgetPauseReason": null, "instances": 4, "reservedMb": 256},

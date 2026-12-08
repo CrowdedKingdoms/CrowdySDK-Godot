@@ -16,6 +16,8 @@ var _grids: GridsApi
 var _teams: GroupsApi
 var _channels: GroupsApi
 var _permission_keys := []
+## The signed-in account, whose permissions are listed when no player is written.
+var _own_id := ""
 var _grid := {}
 
 var _low: LineEdit
@@ -113,17 +115,23 @@ func _build_limits(tab: VBoxContainer) -> void:
 
 
 func _load() -> bool:
-	var keys := await send(_access.permission_keys)
-	var teams := await send(_teams.groups) if keys.ok else keys
-	var channels := await send(_channels.groups) if teams.ok else teams
-	if not channels.ok:
+	var answers := await send_all([
+		_access.permission_keys,
+		_teams.groups,
+		_channels.groups,
+		func() -> CrowdyResult: return await session.identity.fetch_profile().completed,
+	])
+	if not answers.ok:
 		return false
-	_permission_keys = keys.data
+	_permission_keys = answers.data[0]
+	var teams: Array = answers.data[1]
+	var channels: Array = answers.data[2]
+	_own_id = answers.data[3].user_id
 	var to_value := func(group: Dictionary, kind: String) -> Dictionary: return {"kind": kind, "id": group.groupId}
 	var to_name := func(group: Dictionary, kind: String) -> String: return "%s %s" % [kind, group.name]
 	StudioForm.fill_choice(_group,
-			teams.data.map(to_value.bind(GroupsApi.TEAM)) + channels.data.map(to_value.bind(GroupsApi.CHANNEL)),
-			teams.data.map(to_name.bind(GroupsApi.TEAM)) + channels.data.map(to_name.bind(GroupsApi.CHANNEL)))
+			teams.map(to_value.bind(GroupsApi.TEAM)) + channels.map(to_value.bind(GroupsApi.CHANNEL)),
+			teams.map(to_name.bind(GroupsApi.TEAM)) + channels.map(to_name.bind(GroupsApi.CHANNEL)))
 	await _scan()
 	return true
 
@@ -137,12 +145,7 @@ func _scan() -> void:
 		show_status(_BAD_CORNERS)
 		return
 	var user_id := _scan_user.text.strip_edges()
-	if user_id.is_empty():
-		var profile := await send(func() -> CrowdyResult: return await session.identity.fetch_profile().completed)
-		if not profile.ok:
-			return
-		user_id = profile.data.user_id
-	var found := await send(_grids.scan.bind(low, high, user_id))
+	var found := await send(_grids.scan.bind(low, high, _own_id if user_id.is_empty() else user_id))
 	if not found.ok:
 		return
 	_table.show_rows(found.data, func(grid: Dictionary) -> Array:
@@ -173,15 +176,14 @@ func _show_grid(grid: Dictionary) -> void:
 	_grid = grid
 	if grid.is_empty():
 		return
-	var open := await send(_grids.open_permissions.bind(grid.gridId))
-	var limits := await send(_grids.limits.bind(grid.gridId)) if open.ok else open
+	var answers := await send_all([_grids.open_permissions.bind(grid.gridId), _grids.limits.bind(grid.gridId)])
 	# Another may have been chosen meanwhile.
-	if not limits.ok or _grid != grid:
+	if not answers.ok or _grid != grid:
 		return
 	_details.visible = true
 	_details_title.text = "Grid %s" % grid.gridId
-	_open.offer(_permission_keys, open.data)
-	_limits.offer(_permission_keys, limits.data)
+	_open.offer(_permission_keys, answers.data[0])
+	_limits.offer(_permission_keys, answers.data[1])
 	_user_keys.offer(_permission_keys, [])
 	_group_keys.offer(_permission_keys, [])
 	if not _user_id.text.is_empty():
@@ -237,15 +239,14 @@ func _show_group() -> void:
 	var grid := _grid
 	var group: Dictionary = StudioForm.choice(_group)
 	var api := _teams if group.kind == GroupsApi.TEAM else _channels
-	var roles := await send(api.roles.bind(group.id))
-	var grants := await send(_grids.group_grants.bind(grid.gridId, group.id)) if roles.ok else roles
-	if not grants.ok or _grid != grid or StudioForm.choice(_group) != group:
+	var answers := await send_all([api.roles.bind(group.id), _grids.group_grants.bind(grid.gridId, group.id)])
+	if not answers.ok or _grid != grid or StudioForm.choice(_group) != group:
 		return
 	var names := {_ALL_MEMBERS: "All members"}
-	for role: Dictionary in roles.data:
+	for role: Dictionary in answers.data[0]:
 		names[role.groupRoleId] = role.roleName
 	StudioForm.fill_choice(_group_role, names.keys(), names.values())
-	_group_grants.show_rows(grants.data, func(grant: Dictionary) -> Array:
+	_group_grants.show_rows(answers.data[1], func(grant: Dictionary) -> Array:
 		return [names.get(StudioTable.text_of(grant.groupRoleId), grant.groupRoleId), grant.permissionKey])
 
 

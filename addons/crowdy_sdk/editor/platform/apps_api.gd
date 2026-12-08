@@ -14,6 +14,13 @@ static func slug_of(app_name: String) -> String:
 	return slug.lstrip("-").left(128).rstrip("-")
 
 
+## Those of [param all_apps] (data of [method apps]) that belong to an organization of
+## [param memberships] (data of [method organizations]).
+static func managed(all_apps: Array, memberships: Array) -> Array:
+	var org_ids := memberships.map(func(membership: Dictionary) -> String: return membership.org.orgId)
+	return all_apps.filter(func(app: Dictionary) -> bool: return app.orgId in org_ids)
+
+
 func _init(session: StudioSession) -> void:
 	_session = session
 
@@ -23,14 +30,10 @@ func organizations() -> CrowdyResult:
 	return await _session.request("MyOrganizations")
 
 
-## The apps of [param memberships] (data of [method organizations]), newest first. The platform
-## also lists apps the account only plays; those are left out.
-func apps(memberships: Array) -> CrowdyResult:
-	var result := await _session.request("MyApps")
-	if not result.ok:
-		return result
-	var org_ids := memberships.map(func(membership: Dictionary) -> String: return membership.org.orgId)
-	return CrowdyResult.success(result.data.filter(func(app: Dictionary) -> bool: return app.orgId in org_ids))
+## Every app of the account, newest first: those of its organizations, and those it only plays,
+## which [method managed] leaves out.
+func apps() -> CrowdyResult:
+	return await _session.request("MyApps")
 
 
 ## One app with all its settings; null when there is none with that id.

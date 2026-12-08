@@ -107,6 +107,22 @@ func test_an_expired_app_token_is_minted_again() -> void:
 	assert_bool(_session.is_signed_in()).is_true()
 
 
+func test_calls_sent_together_renew_an_expired_app_token_once() -> void:
+	await _sign_in()
+	var teams := [FakePlatform.refusal("UNAUTHENTICATED"), []]
+	var channels := [FakePlatform.refusal("UNAUTHENTICATED"), []]
+	_platform.answers["Teams"] = func(_variables: Dictionary) -> Variant: return teams.pop_front()
+	_platform.answers["Channels"] = func(_variables: Dictionary) -> Variant: return channels.pop_front()
+	var results: Array[CrowdyResult] = []
+	var send := func(operation: String) -> void: results.append(await _session.request_in_app(operation))
+	send.call("Teams")
+	send.call("Channels")
+	while results.size() < 2:
+		await get_tree().process_frame
+	assert_bool(results[0].ok and results[1].ok).is_true()
+	assert_int(_platform.operations().count("MintAppToken")).is_equal(2)
+
+
 func test_a_call_for_an_app_is_not_sent_to_another() -> void:
 	await _sign_in()
 	var deleting := func() -> CrowdyResult: return await _session.request_in_app("DeleteTeam", {"groupId": "5"})
