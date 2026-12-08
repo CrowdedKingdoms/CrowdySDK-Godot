@@ -36,8 +36,9 @@ func _enter_tree() -> void:
 	add_debugger_plugin(_debugger_link)
 	_session = _open_session()
 	_studio = StudioMain.new(_session, _debugger_link.games)
-	EditorInterface.get_editor_main_screen().add_child(_studio)
+	# Hidden before it is added: a page loads once it is seen, and an editor start must send nothing.
 	_make_visible(false)
+	EditorInterface.get_editor_main_screen().add_child(_studio)
 
 
 func _exit_tree() -> void:

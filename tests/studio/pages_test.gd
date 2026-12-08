@@ -53,6 +53,21 @@ func test_every_page_shows_the_app() -> void:
 		assert_bool(page._scroll.visible).is_true()
 
 
+func test_nothing_is_sent_until_studio_is_opened() -> void:
+	await _open("Apps")
+	var sent := _platform.requests.size()
+	_studio.free()
+	_studio = auto_free(StudioMain.new(_session, _games))
+	_studio.visible = false
+	add_child(_studio)
+	for i in 30:
+		await get_tree().process_frame
+	assert_int(_platform.requests.size()).is_equal(sent)
+	_studio.visible = true
+	await _open("Apps")
+	assert_int(_platform.requests.size()).is_greater(sent)
+
+
 func test_a_page_that_cannot_load_shows_nothing_of_the_earlier_app() -> void:
 	var page := await _open("Teams")
 	assert_bool(page._scroll.visible).is_true()
