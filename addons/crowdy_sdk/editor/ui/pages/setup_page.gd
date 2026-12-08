@@ -41,7 +41,7 @@ func _init(studio_session: StudioSession, account_gates: AccountGates) -> void:
 	_sync_section.add_child(SyncPanel.new(session))
 
 
-func _load() -> void:
+func _load() -> bool:
 	var urls := Backends.choices(session.api_url)
 	StudioForm.fill_choice(_backend, urls, Array(urls).map(Backends.name_of))
 	StudioForm.choose(_backend, session.api_url)
@@ -52,20 +52,21 @@ func _load() -> void:
 	_sync_section.visible = signed_in
 	if not signed_in:
 		_sign_in.load_providers()
-		return
+		return true
 
 	var profile := await send(func() -> CrowdyResult: return await session.identity.fetch_profile().completed)
 	if profile.ok:
 		_account.text = "Signed in as %s (%s)." % [profile.data.gamertag, profile.data.email]
 	var memberships := await send(_apps.organizations)
 	if not memberships.ok:
-		return
+		return true
 	var apps := await send(_apps.apps.bind(memberships.data))
 	if not apps.ok:
-		return
+		return true
 	var ids: Array = apps.data.map(func(app: Dictionary) -> String: return app.appId)
 	StudioForm.fill_choice(_app, ids, apps.data.map(func(app: Dictionary) -> String: return "%s (%s)" % [app.name, app.appId]))
 	_app.select(ids.find(session.app_id))
 	if ids.is_empty():
 		show_status("Your organizations have no apps yet: create one." if not memberships.data.is_empty() \
 				else "You belong to no organization. Create one in the web console, then press Refresh.")
+	return true

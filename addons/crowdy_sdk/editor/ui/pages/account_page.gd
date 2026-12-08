@@ -31,13 +31,14 @@ func _init(studio_session: StudioSession, account_gates: AccountGates) -> void:
 	add_button(add_row(sessions), "Sign out everywhere", _sign_out_everywhere)
 
 
-func _load() -> void:
+func _load() -> bool:
 	var result := await send(func() -> CrowdyResult: return await session.identity.fetch_profile().completed)
 	if result.ok:
 		_user_id.text = result.data.user_id
 		_email.text = result.data.email
 		_gamertag.text = result.data.gamertag
 		_disambiguation.text = result.data.disambiguation
+	return result.ok
 
 
 func _save_name() -> void:

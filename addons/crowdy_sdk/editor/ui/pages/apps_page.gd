@@ -79,13 +79,13 @@ func create_app() -> void:
 	dialog.queue_free()
 
 
-func _load() -> void:
+func _load() -> bool:
 	var memberships := await send(_apps.organizations)
 	if not memberships.ok:
-		return
+		return false
 	var apps := await send(_apps.apps.bind(memberships.data))
 	if not apps.ok:
-		return
+		return false
 	_memberships = memberships.data
 	_all_apps = apps.data
 	StudioForm.fill_choice(_org_filter,
@@ -93,6 +93,7 @@ func _load() -> void:
 			["All organizations"] + _memberships.map(func(membership: Dictionary) -> String: return membership.org.name))
 	_show_apps()
 	await _load_details()
+	return true
 
 
 func _show_apps() -> void:

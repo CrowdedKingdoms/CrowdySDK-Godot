@@ -7,6 +7,7 @@ const AUTOLOAD_NAME := "Crowdy"
 const AUTOLOAD_PATH := "res://addons/crowdy_sdk/crowdy.gd"
 const CrowdyScript := preload("res://addons/crowdy_sdk/crowdy.gd")
 const Backends := preload("res://addons/crowdy_sdk/editor/platform/backends.gd")
+const HubProject := preload("res://addons/crowdy_sdk/editor/platform/hub_project.gd")
 const StudioSession := preload("res://addons/crowdy_sdk/editor/platform/studio_session.gd")
 const StudioMain := preload("res://addons/crowdy_sdk/editor/ui/studio_main.gd")
 const ExportFilter := preload("res://addons/crowdy_sdk/editor/export_filter.gd")
@@ -25,6 +26,7 @@ func _enter_tree() -> void:
 	_declare_setting(CrowdyScript.SETTING_API_URL, "", TYPE_STRING)
 	_declare_setting(CrowdyScript.SETTING_APP_ID, "", TYPE_STRING)
 	_declare_setting(CrowdyScript.SETTING_PERSIST_SESSION, true, TYPE_BOOL)
+	_declare_setting(HubProject.SETTING_DIRECTORY, HubProject.DEFAULT_DIRECTORY, TYPE_STRING)
 
 	_export_filter = ExportFilter.new()
 	add_export_plugin(_export_filter)

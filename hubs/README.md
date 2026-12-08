@@ -17,7 +17,7 @@ hubs/
   Cargo.toml            Workspace, to build and test the four together.
   rating/  rooms/  room/  ranked/
                         One crate each: Cargo.toml and src/ (the platform builds each alone).
-  deploy/               make-deploy.ps1 and the console script it fills in.
+  hubs.json             How they are deployed: their manifest entries and the starters beside them.
 ```
 
 Each crate keeps its rules in plain structs with unit tests, apart from the `Hub` glue in
@@ -68,36 +68,30 @@ that brings in Rust a little at a time:
 The platform builds the crates from source; nothing is compiled here. Ask before deploying to a
 shared app: it replaces the live version for every player.
 
-1. Make the deploy script (it packs the four crates with the starters the app already runs:
-   `world`, `matchmaker`, `session`):
-
-   ```powershell
-   .\hubs\deploy\make-deploy.ps1 -AppId 83702098168832
-   ```
-
-2. Sign in to [Studio](https://studio.dev.crowdedkingdoms.com) with a role that has
-   `manage_compute`, open the app, open DevTools (F12) > Console, and paste the contents of
-   `hubs/deploy/out/deploy-<app id>.js`. It builds (about a minute), then deploys the next
-   version, and logs `live: version N`.
-3. Check the app's **ck-exec** tab: seven node types, version N.
-
+1. In the editor's **Crowdy Studio** tab, sign in with an account that has `manage_compute` and
+   choose the app ([docs/studio.md](../docs/studio.md)).
+2. On **Deploy hubs** the four hubs and the starters they need (`world`, `matchmaker`, `session`)
+   are already checked, from `hubs.json`. Press **Build** (about a minute), then **Deploy**.
+3. On **Server Compute**, check that the new version is active with seven types.
 4. Check the deploy online with two accounts that can play the app (confirmed email, documents
    accepted): open `tools/hubs_online_check.tscn` in the editor, run it (F6), type both accounts
    and press **Run the check**. It signs both in and plays through a private room (invite,
    hidden piles and counters, dice, a result), the rating change, and a ranked-queue match, in
    the pool `hubcheck:ranked` so no real ladder moves. It shows one `PASS`/`FAIL` line per check.
 
-To undo: the ck-exec tab's Versions list rolls back (`execActivateVersion`). Hubs keep their
+To undo: activate an earlier version on the **Server Compute** page. Hubs keep their
 state across versions: a new version loads the old one's snapshots.
 
 ### Secret seeds
 
 ck-exec gives a hub no random source, and the SDK's `kit::Rng` can be predicted by anyone who
 sees a few of its numbers. So `rooms` and `room` draw from ChaCha20 (`secure_rng.rs`), keyed by
-their type's `seed_b64`: 32 random bytes `make-deploy.ps1` makes afresh each time. That key is
+their type's `seed_b64`: 32 random bytes Crowdy Studio makes afresh on each deploy, for the types
+listed as `seeded` in `hubs.json`. That key is
 what keeps decks, dice, room keys and codes unpredictable:
 
-- `hubs/deploy/out/` is git-ignored; don't share the script it holds.
+- A seed exists only in the deploy request: it is never written to a file or a log. Never put one
+  in `hubs.json`, which is committed.
 - A hub that starts without a 32-byte seed logs a warning and runs with guessable numbers.
 - A running room keeps its stream across redeploys (it is in its snapshot), so a new seed only
   affects rooms opened after it.
@@ -107,7 +101,7 @@ alone. Keep the two copies the same.
 
 ### Manifest entries
 
-`make-deploy.ps1` adds these types (parents, `calls` and `scopes` are what the platform enforces):
+`hubs.json` has these types (parents, `calls` and `scopes` are what the platform enforces):
 
 | Type | Parent | Calls | Scopes |
 |---|---|---|---|

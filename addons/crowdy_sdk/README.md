@@ -21,6 +21,7 @@ the player's safety controls (contacts, blocks, reports, voice and video reach).
 | `crowdy/api_url` | API origin, e.g. `https://ck.dev.crowdedkingdoms.com`. Empty uses the SDK's default (prod). |
 | `crowdy/app_id` | The app the game plays, used by `Crowdy.start_session()`. |
 | `crowdy/persist_session` | Keep the player signed in across launches (a session file in `user://`). Default `true`. |
+| `crowdy/hubs_dir` | The folder of the project's own hubs, deployed from Crowdy Studio. Default `res://hubs`. |
 
 | File | Role |
 |---|---|

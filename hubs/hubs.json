@@ -1,0 +1,10 @@
+{
+	"starters": ["world", "matchmaker", "session"],
+	"types": {
+		"rating": {"kind": "hub", "parent": "world", "crate": "rating", "client": true},
+		"rooms": {"kind": "hub", "parent": "world", "crate": "rooms", "client": true, "calls": ["room"], "scopes": ["players.read"]},
+		"room": {"kind": "hub", "parent": "rooms", "crate": "room", "client": true, "calls": ["rooms", "rating"]},
+		"ranked": {"kind": "hub", "parent": "world", "crate": "ranked", "client": true, "calls": ["rating", "rooms"]}
+	},
+	"seeded": ["rooms", "room"]
+}

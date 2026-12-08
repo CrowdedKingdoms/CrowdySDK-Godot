@@ -9,6 +9,9 @@ const AccountGates := preload("res://addons/crowdy_sdk/editor/ui/account_gates.g
 const SetupPage := preload("res://addons/crowdy_sdk/editor/ui/pages/setup_page.gd")
 const AccountPage := preload("res://addons/crowdy_sdk/editor/ui/pages/account_page.gd")
 const AppsPage := preload("res://addons/crowdy_sdk/editor/ui/pages/apps_page.gd")
+const ComputePage := preload("res://addons/crowdy_sdk/editor/ui/pages/compute_page.gd")
+const DeployPage := preload("res://addons/crowdy_sdk/editor/ui/pages/deploy_page.gd")
+const HubLogsPage := preload("res://addons/crowdy_sdk/editor/ui/pages/hub_logs_page.gd")
 
 const _SIDEBAR_WIDTH := 180
 
@@ -74,6 +77,9 @@ func _build_pages() -> void:
 	_add_page("Setup", setup)
 	_add_page("Account", AccountPage.new(_session, _gates))
 	_add_page("Apps", apps)
+	_add_page("Server Compute", ComputePage.new(_session, _gates))
+	_add_page("Deploy hubs", DeployPage.new(_session, _gates))
+	_add_page("Hub logs", HubLogsPage.new(_session, _gates))
 	setup.create_app_requested.connect(func() -> void:
 		open_page("Apps")
 		apps.create_app())

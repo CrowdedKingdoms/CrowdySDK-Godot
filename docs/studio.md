@@ -32,7 +32,7 @@ projects: `%APPDATA%\CrowdyStudio` on Windows, `~/.config/CrowdyStudio` on Linux
 committed.
 
 - On Windows it is encrypted for your Windows user (DPAPI).
-- On Linux and macOS it is plain text only your user can read, and the Account page says so.
+- On Linux and macOS it is plain text only your user can read, and the Setup page says so.
   Sign out on a shared machine.
 
 **Sign out** ends the session on the platform and deletes the file.
@@ -45,8 +45,51 @@ and answers `ORG_TOKEN_NOT_ALLOWED` to everything Studio does.
 | Page | What it does |
 |---|---|
 | **Setup** | The steps above. |
-| **Account** | The signed-in account, and where its session is kept. |
+| **Account** | Your gamertag, password and sessions. |
 | **Apps** | The apps of your organizations. The selected one is the app every other page works on. Create (the datacenter is final), edit, archive and restore apps, and sync one to the project. |
+| **Server Compute** | The app's hubs: the running version and its node types, switching one or all off and on, restarting a type, and activating another version. |
+| **Deploy hubs** | Builds hubs on the platform and puts them live (below). |
+| **Hub logs** | What hubs logged in the last 24 hours, by type and level. |
+
+## Deploy hubs
+
+A hub is server code the platform runs for an app (Server Compute, ck-exec). An app runs one
+version at a time, made of node types. **Deploy hubs** makes the next one:
+
+1. Check the types it should have. The platform's starters are listed beside the project's own.
+   A type left out stops, so include those that should keep running.
+2. **Build** sends the sources; the platform compiles them, which takes about a minute. Its log
+   is shown. Nothing is live yet.
+3. **Deploy** lists what starts and what stops, asks, and puts the version live for every player.
+
+To go back, activate an earlier version on **Server Compute**. Your role in the organization needs
+`manage_compute` for this, and `view_compute_diagnostics` for logs.
+
+### The project's own hubs
+
+Put each hub's Rust crate in its own folder under `res://hubs` (or the folder in the
+`crowdy/hubs_dir` project setting), beside a `hubs.json` that says how they are deployed:
+
+```json
+{
+	"starters": ["world"],
+	"types": {
+		"rating": {"kind": "hub", "parent": "world", "crate": "rating", "client": true}
+	},
+	"seeded": ["rating"]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `starters` | The platform's starter types to deploy beside them. |
+| `types` | Your types by name, as in the platform's [manifest](https://docs.dev.crowdedkingdoms.com/exec/intro#the-manifest). `crate` is the folder's name. |
+| `seeded` | Types that need secret randomness: each deploy gives them a new random `seed_b64`. Seeds are never saved; do not write one yourself. |
+| `root` | The root type, when it is not the starters' (`world`). |
+
+Only a crate's `Cargo.toml` and the `.rs` files under its `src/` are sent. To change a starter, put
+a crate with its name in the folder: it is then used instead. [hubs/](../hubs) is a complete
+example.
 
 ## For contributors
 

@@ -23,6 +23,7 @@ var _status := Label.new()
 var _content := VBoxContainer.new()
 var _scroll := ScrollContainer.new()
 var _stale := true
+var _loading := false
 
 
 func _init(studio_session: StudioSession, account_gates: AccountGates, needs: Needs) -> void:
@@ -45,23 +46,29 @@ func _init(studio_session: StudioSession, account_gates: AccountGates, needs: Ne
 	_content.size_flags_vertical = SIZE_EXPAND_FILL
 	_scroll.add_child(_content)
 
-	session.sign_in_changed.connect(_mark_stale)
-	session.app_changed.connect(_mark_stale)
+	session.sign_in_changed.connect(_start_over.bind(Needs.SIGN_IN))
+	session.app_changed.connect(_start_over.bind(Needs.APP))
 	visibility_changed.connect(_refresh_if_stale)
 
 
+## Loads the page. While it is loading already, it loads again after that instead, so that what
+## it shows last is never the answer to an earlier question.
 func refresh() -> void:
-	_stale = false
-	var missing := _missing()
-	_scroll.visible = missing.is_empty()
-	show_status(missing)
-	if missing.is_empty():
-		await _load()
+	_stale = true
+	if _loading:
+		return
+	_loading = true
+	while _stale:
+		_stale = false
+		var missing := _missing()
+		show_status(missing)
+		_scroll.visible = missing.is_empty() and await _load()
+	_loading = false
 
 
-## Reads what the page shows. Pages override it.
-func _load() -> void:
-	pass
+## Reads what the page shows and answers whether there is something to show. Pages override it.
+func _load() -> bool:
+	return true
 
 
 # --- Building the page ----------------------------------------------------------------------
@@ -152,7 +159,11 @@ func _missing() -> String:
 	return ""
 
 
-func _mark_stale() -> void:
+## The sign-in or the app changed. What the page shows may belong to the earlier one, so it is
+## hidden until it has loaded again.
+func _start_over(changed: Needs) -> void:
+	if _needs >= changed:
+		_scroll.visible = false
 	_stale = true
 	_refresh_if_stale()
 
