@@ -44,19 +44,7 @@ if ($VcpkgRoot) {
     $configureArgs += "-DCMAKE_TOOLCHAIN_FILE=$toolchain"
 }
 
-# CrowdyCPP's configure runs a test program against libcurl to see whether it speaks ws and
-# wss; without vcpkg's DLLs on PATH that program cannot start, and the WebSocket transport is
-# left out of the build. CMake builds that program in Debug, against vcpkg's debug libcurl.
-$savedPath = $env:PATH
-if ($VcpkgRoot) {
-    $installed = Join-Path $VcpkgRoot "installed\x64-windows"
-    $env:PATH = "$(Join-Path $installed 'debug\bin');$(Join-Path $installed 'bin');$env:PATH"
-}
-try {
-    cmake @configureArgs
-} finally {
-    $env:PATH = $savedPath
-}
+cmake @configureArgs
 if ($LASTEXITCODE -ne 0) {
     throw "CMake configure failed."
 }

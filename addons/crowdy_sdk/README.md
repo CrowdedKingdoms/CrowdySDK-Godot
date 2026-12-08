@@ -1,7 +1,7 @@
 # Crowdy SDK for Godot
 
 Crowded Kingdoms accounts and realtime multiplayer for Godot 4.7, as a GDExtension over
-[CrowdyCPP](https://github.com/CrowdedKingdoms/CrowdyCPP) (v0.93). It wraps the native UDP
+[CrowdyCPP](https://github.com/CrowdedKingdoms/CrowdyCPP) (v0.98). It wraps the native UDP
 replication client and CrowdyCPP's `WorldSession`, so a game gets presence, remote-actor tracking,
 events, text and voice chat and stored voxel state without writing netcode bookkeeping,
 CrowdyCPP's Game Kit for matchmaking and turn-based game sessions run by the app's hubs, and

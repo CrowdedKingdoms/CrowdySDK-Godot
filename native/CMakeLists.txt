@@ -44,13 +44,6 @@ set(CROWDY_WITH_OPUS ON CACHE BOOL "" FORCE)
 add_subdirectory("${GODOT_CPP_DIR}" godot-cpp EXCLUDE_FROM_ALL SYSTEM)
 add_subdirectory("${CROWDYCPP_DIR}" crowdycpp EXCLUDE_FROM_ALL SYSTEM)
 
-# The Game Kit's hub connection is a WebSocket. CrowdyCPP's libcurl WebSocket transport includes
-# windows.h (through curl.h) and calls std::numeric_limits<>::max(), which windows.h's max macro
-# breaks.
-if(WIN32 AND TARGET crowdy_websocket_curl)
-    target_compile_definitions(crowdy_websocket_curl PRIVATE NOMINMAX)
-endif()
-
 # =============================================================================
 # Extension
 # =============================================================================
