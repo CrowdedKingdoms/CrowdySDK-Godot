@@ -7,8 +7,10 @@ compatibility_minimum = "4.7"
 [libraries]
 
 windows.x86_64 = "res://addons/crowdy_sdk/bin/crowdy_sdk.windows.x86_64.dll"
+linux.x86_64 = "res://addons/crowdy_sdk/bin/crowdy_sdk.linux.x86_64.so"
 
 ; Libraries the extension loads, which an export must ship next to the game's executable.
+; The Linux library has them linked in.
 [dependencies]
 
 windows.x86_64 = {

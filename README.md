@@ -5,7 +5,7 @@ on the CrowdyCPP C++ SDK.
 
 ```text
 addons/crowdy_sdk/   The SDK. This folder is all a game needs.
-native/              C++ source of the addon's library, its dependencies and build script.
+native/              C++ source of the addon's library, its dependencies and build scripts.
 tests/               Smoke test and GdUnit4 tests of the SDK.
 tools/               Checks run by hand with real accounts (hubs, account calls, Studio).
 docs/                Beyond the SDK API: Crowdy Studio, turn-based games, and the hubs' contract.
@@ -48,4 +48,5 @@ hubs with two accounts (see [hubs/README.md](hubs/README.md)); `tools/studio_che
 everything Crowdy Studio shows of the project's app, with the account signed in on the editor's
 Crowdy Studio tab, and changes nothing.
 
-Details in [native/README.md](native/README.md). Run the demos by opening this folder in Godot.
+On Linux, build with `native/build_linux.sh`. Details in [native/README.md](native/README.md).
+Run the demos by opening this folder in Godot.

@@ -12,7 +12,8 @@ native/
 │   └── godotcpp/        godot-cpp, Godot's C++ bindings (submodule).
 ├── CMakeLists.txt       Builds godot-cpp, CrowdyCPP and the extension in one build tree.
 ├── build_windows.ps1    Configures and builds into build/, output into addons/crowdy_sdk/bin/.
-└── build/               Build tree (not committed).
+├── build_linux.sh       The same on Linux, into build-linux/.
+└── build/, build-linux/ Build trees (not committed).
 ```
 
 ## Build (Windows)
@@ -32,6 +33,25 @@ godot --headless --path . res://tests/smoke_test.tscn
 changing `-VcpkgRoot` or moving the submodules). Restart the Godot editor after a build: it does
 not reload the library while running. The extension targets the Godot 4.7 API
 (`GODOTCPP_API_VERSION` in `CMakeLists.txt`, `compatibility_minimum` in the `.gdextension`).
+
+## Build (Linux)
+
+x86_64 only. On Windows, run these in WSL. On Ubuntu 24.04:
+
+```bash
+sudo apt install build-essential cmake git python3 curl zip unzip tar pkg-config autoconf automake libtool
+git clone https://github.com/microsoft/vcpkg ~/vcpkg && ~/vcpkg/bootstrap-vcpkg.sh
+~/vcpkg/vcpkg install 'curl[websockets]' openssl opus --triplet x64-linux
+git submodule update --init --recursive
+./native/build_linux.sh ~/vcpkg
+godot --headless --path . --import
+godot --headless --path . res://tests/smoke_test.tscn
+```
+
+libcurl comes from vcpkg because the Game Kit's WebSocket transport needs 8.13 or newer, and Ubuntu
+24.04 has 8.5. vcpkg's libraries are linked into `crowdy_sdk.linux.x86_64.so`, so nothing ships next
+to it. The library needs the glibc of the system it was built on, or newer: build a game's release
+on the oldest distribution it supports.
 
 ## Source files
 

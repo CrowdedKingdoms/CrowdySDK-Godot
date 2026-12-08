@@ -5,8 +5,9 @@ export_presets.cfg
 # GdUnit4 test reports
 reports/
 
-# Native build tree and the libraries it produces (native/build_windows.ps1)
+# Native build trees and the libraries they produce (native/build_windows.ps1, build_linux.sh)
 native/build/
+native/build-linux/
 bin/
 # GdUnit4's command-line runner, not a build output.
 !addons/gdUnit4/bin/

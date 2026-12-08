@@ -29,9 +29,15 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Static libraries linked into a shared one need it on Linux; CrowdyCPP does not set it itself.
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
 # Every library linked into the extension must use the same C runtime. vcpkg's x64-windows
-# libcurl and OpenSSL use the dynamic one, and godot-cpp defaults to the static one.
-set(GODOTCPP_USE_STATIC_CPP OFF CACHE BOOL "" FORCE)
+# libcurl and OpenSSL use the dynamic one, and godot-cpp defaults to the static one. On Linux
+# godot-cpp's default stays: libstdc++ linked in, so a player's system needs no matching version.
+if(WIN32)
+    set(GODOTCPP_USE_STATIC_CPP OFF CACHE BOOL "" FORCE)
+endif()
 
 # Only the CrowdyCPP library itself.
 set(CROWDY_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -91,6 +97,10 @@ target_link_libraries(crowdy_sdk PRIVATE godot::cpp crowdy)
 if(WIN32)
     # DPAPI, which encrypts the Studio session (src/studio/session_file_store.cpp).
     target_link_libraries(crowdy_sdk PRIVATE crypt32)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # vcpkg's x64-linux libcurl, OpenSSL and libopus are linked in. Their symbols stay private, so
+    # they never mix with another copy of those libraries in the game's process.
+    target_link_options(crowdy_sdk PRIVATE -Wl,--exclude-libs,ALL)
 endif()
 
 if(MSVC)
