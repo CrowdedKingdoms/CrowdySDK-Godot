@@ -111,12 +111,54 @@ The smallest grid around a chunk counts. **Find** lists those between two corner
 Teams, channels and grids are the app's own data: Studio signs in to the app as you to manage them,
 so your account needs access to play it, and `manage_apps` in its organization for grids.
 
+## Command line
+
+The same operations, for scripts:
+
+```powershell
+godot --headless --path . -s res://addons/crowdy_sdk/editor/cli.gd -- --op=versions
+godot --headless --path . -s res://addons/crowdy_sdk/editor/cli.gd -- --op=deploy --yes
+```
+
+It uses the sign-in of the editor's Crowdy Studio tab, so sign in there first; there is no password
+or token option. The answer is printed as JSON. A change without `--yes` only says what it would do.
+The exit code is 0 when the operation succeeded, else 1.
+
+| Option | Meaning |
+|---|---|
+| `--app=<id>` | The app; the project's when left out. |
+| `--env=prod`, `dev` or an address | The environment; the project's when left out. Another one needs `--app`. |
+| `--out=<file>` | Writes the JSON there instead of printing it. |
+| `--yes` | Makes the change. |
+
+| Area | Operations (*changes, which need `--yes`*) |
+|---|---|
+| Account, apps | `whoami`, `apps`, *`createapp`*, *`sync`* |
+| Access | `tiers`, `features`, *`definefeature`*, *`grantfeature`*, *`revokefeature`*, `players`, *`grantaccess`*, *`revokeaccess`* |
+| Hubs | `status`, `versions`, `instances`, `logs`, `starters`, `build`, *`deploy`*, *`activate`*, *`enable`*, *`disable`*, *`restart`* |
+| Teams, channels | `teams`, `channels`, `groupdetail`, `teampolicy`, `channelpolicy`, *`createteam`*, *`createchannel`*, *`updategroup`*, *`deletegroup`*, *`addmember`*, *`removemember`*, *`setroles`*, *`createrole`*, *`updaterole`*, *`deleterole`*, *`setteampolicy`*, *`setchannelpolicy`* |
+| Grids | `grids`, `gridpermissions`, `gridgrants`, `gridlimits`, `gridopen`, *`creategrid`*, *`deletegrid`*, *`grantgrid`*, *`revokegrid`*, *`setgridlimits`*, *`setgridopen`* |
+
+`--op=help` prints every operation with its options. Lists are separated by commas
+(`--types=world,room`, `--keys=`, `--roles=`, `--perms=`; `--roles=` with nothing is an empty list),
+and a chunk is `x,y,z`. `--kind` is `team` or `channel`. A limit of 0 in a policy is no limit.
+
+`build` compiles the hubs without putting anything live. `deploy` builds and puts live the types in
+`hubs.json`, or those in `--types`.
+
 ## For contributors
 
-`addons/crowdy_sdk/editor/` has two main parts. `platform/` talks to the platform and knows no UI: one
-class per area, whose methods answer a `CrowdyResult`. `ui/` has the pages, each a subclass of
-`studio_page.gd`. The Inspector asks the running game over Godot's debugger: `inspector/` is the
-editor's side, `inspector_reporter.gd` beside `crowdy.gd` the game's. Calls go through `studio_session.gd` and the native `CrowdyAdmin`, which sends
-CrowdyCPP's generated operations by name, so no GraphQL is written here.
+`addons/crowdy_sdk/editor/` has these parts:
 
-`tests/fake_platform.gd` stands in for the platform in the tests of `tests/studio/`.
+| Folder | Role |
+|---|---|
+| `platform/` | Talks to the platform and knows no UI: one class per area, whose methods answer a `CrowdyResult`. |
+| `ui/` | The pages, each a subclass of `studio_page.gd`, and what they are built from. |
+| `cli/` | The command line. Its operations are in the `*_commands.gd` files. |
+| `inspector/` | The editor's side of the Inspector, over Godot's debugger. The game's side is `inspector_reporter.gd`, beside `crowdy.gd`. |
+
+Every call goes through `studio_session.gd` and the native `CrowdyAdmin`, which sends CrowdyCPP's
+generated operations by name, so no GraphQL is written here.
+
+`tests/fake_platform.gd` stands in for the platform in the tests of `tests/studio/`. To check Studio
+against the real one, run `tools/studio_check.tscn`: it reads everything and changes nothing.

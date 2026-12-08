@@ -20,6 +20,11 @@ static func resolve(setting: String) -> String:
 	return PRODUCTION if url.is_empty() else url
 
 
+## The API address of an environment written as prod, dev or its address.
+static func named(text: String) -> String:
+	return {"prod": PRODUCTION, "dev": DEVELOPMENT}.get(text, resolve(text))
+
+
 ## The environments to choose from: the public ones, and [param current] when it is another.
 static func choices(current: String) -> PackedStringArray:
 	var urls := PackedStringArray([PRODUCTION, DEVELOPMENT])

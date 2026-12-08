@@ -64,15 +64,6 @@ static func choose(field: OptionButton, value: Variant) -> void:
 			field.select(i)
 
 
-## The comma-separated entries of [param text], without empty ones.
-static func list_of(text: String) -> Array:
-	var entries := []
-	for entry in text.split(",", false):
-		if not entry.strip_edges().is_empty():
-			entries.append(entry.strip_edges())
-	return entries
-
-
 func _add(label: String, field: Control) -> Control:
 	var caption := Label.new()
 	caption.text = label
