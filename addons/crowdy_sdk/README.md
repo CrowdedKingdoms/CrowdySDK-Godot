@@ -13,7 +13,8 @@ the player's safety controls (contacts, blocks, reports, voice and video reach).
    (see `native/README.md` in this repository).
 2. Enable **Crowdy SDK** in Project Settings > Plugins. It registers the `Crowdy` autoload and the
    project settings below.
-3. Set the project settings:
+3. In the **Crowdy Studio** tab, sign in, choose the app and press **Sync to project**, or set the
+   project settings yourself:
 
 | Setting | Meaning |
 |---|---|
@@ -25,7 +26,8 @@ the player's safety controls (contacts, blocks, reports, voice and video reach).
 |---|---|
 | `crowdy.gd` | The `Crowdy` autoload: the entry point games use. |
 | `crowdy_session_config.gd` | `CrowdySessionConfig`, a resource that tunes a session for one game. |
-| `plugin.cfg`, `plugin.gd` | The editor plugin: registers the autoload and the settings. |
+| `plugin.cfg`, `plugin.gd` | The editor plugin: registers the autoload and the settings, and adds Crowdy Studio. |
+| `editor/` | Crowdy Studio: manages the game's app on the platform from the editor (`docs/studio.md` in the SDK's repository). Left out of exported games. |
 | `crowdy_sdk.gdextension` | Tells Godot which native library to load, and which DLLs an export ships. |
 | `bin/` | The native library and the DLLs it loads (built from `native/`). |
 

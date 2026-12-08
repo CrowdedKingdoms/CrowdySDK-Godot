@@ -1,0 +1,162 @@
+@tool
+extends VBoxContainer
+## Base of Crowdy Studio's pages: a status line, sections to put fields in, and sending platform
+## calls with their errors shown. A page loads its data in [method _load], which runs when the
+## page is shown after the sign-in or the app changed, and on Refresh.
+
+const StudioSession := preload("res://addons/crowdy_sdk/editor/platform/studio_session.gd")
+const AccountGates := preload("res://addons/crowdy_sdk/editor/ui/account_gates.gd")
+const Dialogs := preload("res://addons/crowdy_sdk/editor/ui/dialogs.gd")
+const StudioForm := preload("res://addons/crowdy_sdk/editor/ui/studio_form.gd")
+const StudioTable := preload("res://addons/crowdy_sdk/editor/ui/studio_table.gd")
+
+const _GATES := ["AGE_REQUIRED", "LEGAL_ACCEPTANCE_REQUIRED"]
+
+## What a page needs before it can load; until then it says what is missing.
+enum Needs { NOTHING, SIGN_IN, APP }
+
+var session: StudioSession
+var gates: AccountGates
+
+var _needs: Needs
+var _status := Label.new()
+var _content := VBoxContainer.new()
+var _scroll := ScrollContainer.new()
+var _stale := true
+
+
+func _init(studio_session: StudioSession, account_gates: AccountGates, needs: Needs) -> void:
+	session = studio_session
+	gates = account_gates
+	_needs = needs
+	size_flags_horizontal = SIZE_EXPAND_FILL
+	size_flags_vertical = SIZE_EXPAND_FILL
+
+	var top := add_row(self)
+	_status.size_flags_horizontal = SIZE_EXPAND_FILL
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	top.add_child(_status)
+	add_button(top, "Refresh", refresh)
+
+	_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(_scroll)
+	_content.size_flags_horizontal = SIZE_EXPAND_FILL
+	_content.size_flags_vertical = SIZE_EXPAND_FILL
+	_scroll.add_child(_content)
+
+	session.sign_in_changed.connect(_mark_stale)
+	session.app_changed.connect(_mark_stale)
+	visibility_changed.connect(_refresh_if_stale)
+
+
+func refresh() -> void:
+	_stale = false
+	var missing := _missing()
+	_scroll.visible = missing.is_empty()
+	show_status(missing)
+	if missing.is_empty():
+		await _load()
+
+
+## Reads what the page shows. Pages override it.
+func _load() -> void:
+	pass
+
+
+# --- Building the page ----------------------------------------------------------------------
+
+## A titled part of the page.
+func add_section(title: String) -> VBoxContainer:
+	var section := VBoxContainer.new()
+	section.size_flags_horizontal = SIZE_EXPAND_FILL
+	var heading := Label.new()
+	heading.text = title
+	heading.theme_type_variation = &"HeaderSmall"
+	section.add_child(heading)
+	_content.add_child(section)
+	return section
+
+
+func add_form(parent: Control) -> StudioForm:
+	var form := StudioForm.new()
+	parent.add_child(form)
+	return form
+
+
+func add_table(parent: Control, titles: PackedStringArray) -> StudioTable:
+	var table := StudioTable.new(titles)
+	parent.size_flags_vertical = SIZE_EXPAND_FILL
+	parent.add_child(table)
+	return table
+
+
+func add_row(parent: Control) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	return row
+
+
+func add_button(parent: Control, text: String, pressed: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.pressed.connect(pressed)
+	parent.add_child(button)
+	return button
+
+
+func add_note(parent: Control, text := "") -> Label:
+	var note := Label.new()
+	note.text = text
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(note)
+	return note
+
+
+# --- Talking to the platform ----------------------------------------------------------------
+
+func show_status(text: String) -> void:
+	_status.text = text
+
+
+## Runs [param call], a coroutine that answers a [CrowdyResult], and shows its error. When the
+## account has to accept documents or give its age first, it asks and sends the call again.
+func send(call: Callable) -> CrowdyResult:
+	show_status("Working...")
+	var result: CrowdyResult = await call.call()
+	if result.error_code in _GATES and await gates.pass_gate(self, result):
+		result = await call.call()
+	show_status("" if result.ok else "%s (%s)" % [result.error_message, result.error_code])
+	return result
+
+
+## [method send] for a change: says [param done] and reloads the page when it succeeded.
+func change(call: Callable, done: String) -> CrowdyResult:
+	var result := await send(call)
+	if result.ok:
+		await refresh()
+		if _status.text.is_empty():
+			show_status(done)
+	return result
+
+
+func confirm(title: String, text: String, action: String) -> bool:
+	return await Dialogs.confirm(self, title, text, action)
+
+
+func _missing() -> String:
+	if _needs != Needs.NOTHING and not session.is_signed_in():
+		return "Sign in on the Setup page first."
+	if _needs == Needs.APP and session.app_id.is_empty():
+		return "Choose an app on the Apps page first."
+	return ""
+
+
+func _mark_stale() -> void:
+	_stale = true
+	_refresh_if_stale()
+
+
+func _refresh_if_stale() -> void:
+	if _stale and is_visible_in_tree():
+		refresh()

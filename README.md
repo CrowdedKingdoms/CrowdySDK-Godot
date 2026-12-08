@@ -8,7 +8,7 @@ addons/crowdy_sdk/   The SDK. This folder is all a game needs.
 native/              C++ source of the addon's library, its dependencies and build script.
 tests/               Smoke test and GdUnit4 tests of the SDK.
 tools/               Checks run by hand with real accounts (hubs, account calls).
-docs/                Beyond the SDK API: making turn-based games, and the hubs' contract.
+docs/                Beyond the SDK API: Crowdy Studio, turn-based games, and the hubs' contract.
 hubs/                The Rust hubs those classes call (ratings, rooms), with their deploy guide.
 demos/               Example games built on the SDK (moving to their own repository later).
 project.godot        Opens this repository in Godot, to run the demos and tests.
@@ -18,8 +18,9 @@ project.godot        Opens this repository in Godot, to run the demos and tests.
 
 1. Build the library once (below), or take `addons/crowdy_sdk/` from someone who has.
 2. Copy `addons/crowdy_sdk/` into the game, at the same path, and commit it there.
-3. In the game: Project Settings > Plugins > enable **Crowdy SDK**, then set `crowdy/api_url` and
-   `crowdy/app_id` under Project Settings > General.
+3. In the game: Project Settings > Plugins > enable **Crowdy SDK**.
+4. Open the editor's **Crowdy Studio** tab, sign in, choose or create the app and press **Sync to
+   project** ([docs/studio.md](docs/studio.md)).
 
 The game then uses the `Crowdy` autoload; see the [SDK README](addons/crowdy_sdk/README.md).
 To update a game, build here and copy the folder again:

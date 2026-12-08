@@ -20,8 +20,9 @@ namespace {
 using crowdy::graphql::GraphQLOutcome;
 
 // A deploy uploads sources and answers once its modules are stored, and losing that answer
-// leaves the developer not knowing what is live: wait longer than a game would.
-constexpr long REQUEST_TIMEOUT_MS = 60000;
+// leaves the developer not knowing what is live: wait longer than a game would. Closing the
+// editor waits as long for a request in flight, so not much longer.
+constexpr long REQUEST_TIMEOUT_MS = 30000;
 
 // The document of an operation in the domains a developer manages; empty for any other.
 std::string_view document_of(std::string_view p_operation) {
