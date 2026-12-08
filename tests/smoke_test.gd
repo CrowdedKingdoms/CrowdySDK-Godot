@@ -98,4 +98,3 @@ func _test_session_config() -> void:
 	var accepted: CrowdyResult = await _session.start(null, config.to_dictionary()).completed
 	_check("token" in accepted.error_message, "every CrowdySessionConfig setting is accepted (got %s)" % accepted)
 	_session = null
-
