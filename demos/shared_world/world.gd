@@ -3,8 +3,8 @@ extends Node3D
 ## proximity text and voice chat with them. Offline (no session started) it is just the local
 ## player.
 
-const REMOTE_PLAYER_SCENE := preload("res://demos/shared_world/player/remote_player.tscn")
-const SESSION_CONFIG := preload("res://demos/shared_world/session_config.tres")
+const REMOTE_PLAYER_SCENE := preload("uid://bwbefud145u40")
+const SESSION_CONFIG := preload("uid://358hy705kaji")
 
 @onready var local_player: LocalPlayer = $Player
 @onready var chat: ChatPanel = $Hud/ChatPanel

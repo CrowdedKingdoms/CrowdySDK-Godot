@@ -2,12 +2,12 @@ extends GdUnitTestSuite
 ## Deploying hubs from Crowdy Studio: the crates and manifest made from the starters and the
 ## project, and waiting for the build. The platform is a stand-in on this machine.
 
-const FakePlatform := preload("res://tests/fake_platform.gd")
-const StudioSession := preload("res://addons/crowdy_sdk/editor/platform/studio_session.gd")
-const ComputeApi := preload("res://addons/crowdy_sdk/editor/platform/compute_api.gd")
-const HubPlan := preload("res://addons/crowdy_sdk/editor/platform/hub_plan.gd")
-const HubProject := preload("res://addons/crowdy_sdk/editor/platform/hub_project.gd")
-const ManifestJson := preload("res://addons/crowdy_sdk/editor/platform/manifest_json.gd")
+const FakePlatform := preload("uid://cw3prihsfms1l")
+const StudioSession := preload("uid://cj5mpycvppi7r")
+const ComputeApi := preload("uid://de0qrq2jma5vt")
+const HubPlan := preload("uid://dq16allp66wau")
+const HubProject := preload("uid://rfb4xru43mjw")
+const ManifestJson := preload("uid://c17lml7mmycvq")
 
 const APP_ID := "83"
 

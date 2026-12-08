@@ -2,9 +2,9 @@ extends GdUnitTestSuite
 ## Crowdy Studio's session: one per environment, kept between starts, and the app token behind
 ## calls on an app's data. The platform is a stand-in on this machine.
 
-const FakePlatform := preload("res://tests/fake_platform.gd")
-const StudioSession := preload("res://addons/crowdy_sdk/editor/platform/studio_session.gd")
-const LoopbackListener := preload("res://addons/crowdy_sdk/editor/platform/loopback_listener.gd")
+const FakePlatform := preload("uid://cw3prihsfms1l")
+const StudioSession := preload("uid://cj5mpycvppi7r")
+const LoopbackListener := preload("uid://42pn2hj8obbu")
 
 const APP_ID := "83"
 

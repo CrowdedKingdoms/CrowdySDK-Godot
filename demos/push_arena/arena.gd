@@ -16,7 +16,7 @@ const PUSH_PAYLOAD_SIZE := 16
 const STATE_RESEND_INTERVAL := 1.0
 ## How often the local player's stats are checked against the records, and beaten ones written.
 const RECORD_SAVE_INTERVAL := 5.0
-const REMOTE_PLAYER_SCENE := preload("res://demos/push_arena/player/remote_arena_player.tscn")
+const REMOTE_PLAYER_SCENE := preload("uid://broi1jxe5lgiv")
 
 ## The Crowdy chunk this arena is: the public arena's, or a match's.
 var _chunk := MatchDirectory.PUBLIC_ARENA_CHUNK

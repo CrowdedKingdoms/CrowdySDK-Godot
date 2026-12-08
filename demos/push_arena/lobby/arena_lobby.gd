@@ -5,7 +5,7 @@ extends Control
 ## session (that is how the other players see the player go), so the lobby starts a new one.
 
 const SCENE_PATH := "res://demos/push_arena/lobby/arena_lobby.tscn"
-const SESSION_CONFIG := preload("res://demos/push_arena/session_config.tres")
+const SESSION_CONFIG := preload("uid://dppp37w80ikmh")
 
 var _player_name := "Player"
 ## Set while a lookup runs, so a second click waits for the first.

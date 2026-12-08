@@ -2,12 +2,12 @@ extends GdUnitTestSuite
 ## Crowdy Studio's command line: reading its options, changing nothing unless told to, and what
 ## it sends. The platform is a stand-in on this machine.
 
-const FakePlatform := preload("res://tests/fake_platform.gd")
-const SampleApp := preload("res://tests/studio/sample_app.gd")
-const Backends := preload("res://addons/crowdy_sdk/editor/platform/backends.gd")
-const CliArguments := preload("res://addons/crowdy_sdk/editor/cli/cli_arguments.gd")
-const CliRunner := preload("res://addons/crowdy_sdk/editor/cli/cli_runner.gd")
-const StudioSession := preload("res://addons/crowdy_sdk/editor/platform/studio_session.gd")
+const FakePlatform := preload("uid://cw3prihsfms1l")
+const SampleApp := preload("uid://dyjwly31x7eid")
+const Backends := preload("uid://dsvvoru4emdt1")
+const CliArguments := preload("uid://b3u60aqhsc0iq")
+const CliRunner := preload("uid://oqops1mlyl1j")
+const StudioSession := preload("uid://cj5mpycvppi7r")
 
 var _platform: FakePlatform
 var _session: StudioSession

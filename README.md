@@ -41,6 +41,11 @@ godot --headless --path . res://tests/smoke_test.tscn
 `addons/gdUnit4/` is [GdUnit4](https://github.com/godot-gdunit-labs/gdUnit4) 6.2.3, the test
 framework of `tests/`; games do not copy it.
 
+Demos, tests and tools `preload()` by UID, so a preload survives moving its file: right-click the
+file in the FileSystem dock and choose **Copy UID**. Commit each script's `.uid` file.
+`addons/crowdy_sdk/` preloads by path: games keep it at that path, and a UID there prints errors the
+first time the editor opens a game that has no `.godot/` cache yet.
+
 `tests/` runs offline. What needs a real account runs by hand from `tools/`: open the scene,
 run it (F6), type the account and press Run. `tools/account_check.tscn` signs in, reads the
 profile and linked sign-ins, and changes the gamertag; `tools/hubs_online_check.tscn` plays the

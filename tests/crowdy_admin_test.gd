@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## file. The requests go to a stand-in for the platform on this machine, or to an address where
 ## nothing listens: a request sent there fails with NETWORK_ERROR.
 
-const FakePlatform := preload("res://tests/fake_platform.gd")
+const FakePlatform := preload("uid://cw3prihsfms1l")
 const UNREACHABLE_API := "http://127.0.0.1:9"
 const SESSION_FILE := "user://crowdy_admin_test/session"
 

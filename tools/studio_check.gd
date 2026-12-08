@@ -4,10 +4,10 @@ extends Control
 ##
 ## Sign in on the tab, open studio_check.tscn, run it (F6) and press Run.
 
-const Backends := preload("res://addons/crowdy_sdk/editor/platform/backends.gd")
-const CliArguments := preload("res://addons/crowdy_sdk/editor/cli/cli_arguments.gd")
-const CliRunner := preload("res://addons/crowdy_sdk/editor/cli/cli_runner.gd")
-const StudioSession := preload("res://addons/crowdy_sdk/editor/platform/studio_session.gd")
+const Backends := preload("uid://dsvvoru4emdt1")
+const CliArguments := preload("uid://b3u60aqhsc0iq")
+const CliRunner := preload("uid://oqops1mlyl1j")
+const StudioSession := preload("uid://cj5mpycvppi7r")
 
 const READS := [
 	["--op=whoami"], ["--op=apps"], ["--op=tiers"], ["--op=features"], ["--op=players"],

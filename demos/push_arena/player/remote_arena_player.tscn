@@ -1,4 +1,4 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://broi1jxe5lgiv"]
 
 [ext_resource type="PackedScene" path="res://demos/push_arena/player/arena_player.tscn" id="1_base"]
 [ext_resource type="Script" path="res://demos/push_arena/player/remote_arena_player.gd" id="2_script"]

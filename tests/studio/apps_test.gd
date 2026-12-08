@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
 ## What Crowdy Studio makes of apps: their identifiers, and writing one to the project.
 
-const AppsApi := preload("res://addons/crowdy_sdk/editor/platform/apps_api.gd")
-const Backends := preload("res://addons/crowdy_sdk/editor/platform/backends.gd")
-const ConfigSync := preload("res://addons/crowdy_sdk/editor/platform/config_sync.gd")
+const AppsApi := preload("uid://cma7en2i8y2sa")
+const Backends := preload("uid://dsvvoru4emdt1")
+const ConfigSync := preload("uid://dqcrox8qrtqxq")
 
 const SETTINGS := ["crowdy/api_url", "crowdy/app_id"]
 

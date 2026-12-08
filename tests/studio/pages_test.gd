@@ -2,14 +2,14 @@ extends GdUnitTestSuite
 ## Crowdy Studio's pages: each shows an app, and what players notice is sent only once confirmed.
 ## The platform is a stand-in on this machine.
 
-const FakePlatform := preload("res://tests/fake_platform.gd")
-const CrowdyScript := preload("res://addons/crowdy_sdk/crowdy.gd")
-const InspectorReporter := preload("res://addons/crowdy_sdk/inspector_reporter.gd")
-const SampleApp := preload("res://tests/studio/sample_app.gd")
-const StudioSession := preload("res://addons/crowdy_sdk/editor/platform/studio_session.gd")
-const RunningGames := preload("res://addons/crowdy_sdk/editor/inspector/running_games.gd")
-const StudioMain := preload("res://addons/crowdy_sdk/editor/ui/studio_main.gd")
-const StudioPage := preload("res://addons/crowdy_sdk/editor/ui/studio_page.gd")
+const FakePlatform := preload("uid://cw3prihsfms1l")
+const CrowdyScript := preload("uid://b67ywx25ua2fp")
+const InspectorReporter := preload("uid://bufnua3wvwbqk")
+const SampleApp := preload("uid://dyjwly31x7eid")
+const StudioSession := preload("uid://cj5mpycvppi7r")
+const RunningGames := preload("uid://dpqivfu73oimv")
+const StudioMain := preload("uid://bqtrw6g2x62d8")
+const StudioPage := preload("uid://di1is4cqso5ip")
 
 var _platform: FakePlatform
 var _session: StudioSession

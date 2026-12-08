@@ -2,11 +2,11 @@ extends GdUnitTestSuite
 ## What Crowdy Studio sends to manage an app's access, teams, channels and grids. The platform is
 ## a stand-in on this machine.
 
-const FakePlatform := preload("res://tests/fake_platform.gd")
-const StudioSession := preload("res://addons/crowdy_sdk/editor/platform/studio_session.gd")
-const AccessApi := preload("res://addons/crowdy_sdk/editor/platform/access_api.gd")
-const GridsApi := preload("res://addons/crowdy_sdk/editor/platform/grids_api.gd")
-const GroupsApi := preload("res://addons/crowdy_sdk/editor/platform/groups_api.gd")
+const FakePlatform := preload("uid://cw3prihsfms1l")
+const StudioSession := preload("uid://cj5mpycvppi7r")
+const AccessApi := preload("uid://dy0vpipipi7ur")
+const GridsApi := preload("uid://ce5ik77ajeo3e")
+const GroupsApi := preload("uid://bx4776qvdqsdq")
 
 const APP_ID := "83"
 
