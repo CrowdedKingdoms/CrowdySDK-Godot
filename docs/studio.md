@@ -142,7 +142,7 @@ The exit code is 0 when the operation succeeded, else 1.
 | Teams, channels | `teams`, `channels`, `groupdetail`, `teampolicy`, `channelpolicy`, *`createteam`*, *`createchannel`*, *`updategroup`*, *`deletegroup`*, *`addmember`*, *`removemember`*, *`setroles`*, *`createrole`*, *`updaterole`*, *`deleterole`*, *`setteampolicy`*, *`setchannelpolicy`* |
 | Grids | `grids`, `gridpermissions`, `gridgrants`, `gridlimits`, `gridopen`, *`creategrid`*, *`deletegrid`*, *`grantgrid`*, *`revokegrid`*, *`setgridlimits`*, *`setgridopen`* |
 
-`--op=help` prints every operation with its options. Lists are separated by commas
+`--op=help` lists every operation with its options, without a sign-in. Lists are separated by commas
 (`--types=world,room`, `--keys=`, `--roles=`, `--perms=`; `--roles=` with nothing is an empty list),
 and a chunk is `x,y,z`. `--kind` is `team` or `channel`. A limit of 0 in a policy is no limit.
 

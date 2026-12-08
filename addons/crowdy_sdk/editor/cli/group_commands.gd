@@ -62,14 +62,14 @@ func commands() -> Dictionary:
 	}
 
 
-## Makes an operation of [param call], which also takes the API of the options' kind.
-func _on_one(call: Callable) -> Callable:
+## Makes an operation of [param run], which also takes the API of the options' kind.
+func _on_one(run: Callable) -> Callable:
 	return func(options: Dictionary) -> CrowdyResult:
 		match options.kind:
 			"team":
-				return await call.call(_teams, options)
+				return await run.call(_teams, options)
 			"channel":
-				return await call.call(_channels, options)
+				return await run.call(_channels, options)
 		return CrowdyResult.failure("INVALID_ARGUMENT", "--kind is team or channel.")
 
 

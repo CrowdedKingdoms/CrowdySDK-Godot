@@ -61,10 +61,17 @@ func test_environments_have_short_names() -> void:
 
 func test_bad_options_are_refused_before_anything_is_sent() -> void:
 	await _sign_in()
-	for line: Array in [["--op=nothing"], ["--op=activate"], ["--op=disable", "--tpye=room", "--yes"], ["apps"]]:
+	for line: Array in [["--op=nothing"], ["--op=activate"], ["--op=disable", "--tpye=room", "--yes"], ["apps"],
+			["--op=activate", "--version=v1x3", "--yes"]]:
 		assert_str((await _run(line)).error_code).is_equal("INVALID_ARGUMENT")
 	assert_str((await _run(["--op=nothing"])).error_message).contains("--op=creategrid [--app=...] --corner1=... --corner2=... --yes")
 	assert_array(_platform.operations()).is_equal(["Login"])
+
+
+func test_help_lists_the_operations() -> void:
+	var help := await _run(["--op=help"])
+	assert_bool(help.ok).is_true()
+	assert_array(help.data).contains(["--op=logs [--app=...] [--type=...]"])
 
 
 func test_it_needs_a_sign_in() -> void:

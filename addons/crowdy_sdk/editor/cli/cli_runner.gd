@@ -11,8 +11,11 @@ const GridCommands := preload("res://addons/crowdy_sdk/editor/cli/grid_commands.
 const GroupCommands := preload("res://addons/crowdy_sdk/editor/cli/group_commands.gd")
 const StudioSession := preload("res://addons/crowdy_sdk/editor/platform/studio_session.gd")
 
+## Options whose value is a whole number. Anything else is refused: Godot reads a number out of any
+## text, such as 13 out of "v1x3".
+const _NUMBERS := ["version", "offset", "rank", "maxmembers", "maxgroupsperuser"]
+
 var _session: StudioSession
-var _report: Callable
 var _commands := {}
 
 
@@ -20,7 +23,6 @@ var _commands := {}
 ## that take an app work on the session's unless [code]--app[/code] names another.
 func _init(session: StudioSession, report: Callable) -> void:
 	_session = session
-	_report = report
 	for group: RefCounted in [AppCommands.new(session), ComputeCommands.new(session, report),
 			GroupCommands.new(session), GridCommands.new(session)]:
 		_commands.merge(group.commands())
@@ -33,8 +35,10 @@ func run(arguments: CliArguments) -> CrowdyResult:
 		return CrowdyResult.failure("INVALID_ARGUMENT", arguments.error)
 	var operation := arguments.take("op")
 	var confirmed := arguments.take("yes") == CliArguments.FLAG
+	if operation == "help":
+		return CrowdyResult.success(usage())
 	if not _commands.has(operation):
-		return CrowdyResult.failure("INVALID_ARGUMENT", "The operations are:\n%s" % usage())
+		return CrowdyResult.failure("INVALID_ARGUMENT", "The operations are:\n%s" % "\n".join(usage()))
 	var command: Command = _commands[operation]
 	if "app" in command.needs and not _session.app_id.is_empty():
 		arguments.options.get_or_add("app", _session.app_id)
@@ -52,13 +56,13 @@ func run(arguments: CliArguments) -> CrowdyResult:
 
 
 ## One line for each operation, with its options.
-func usage() -> String:
-	return "\n".join(_commands.keys().map(_usage_of))
+func usage() -> Array:
+	return _commands.keys().map(_usage_of)
 
 
 func _usage_of(operation: String) -> String:
 	var command: Command = _commands[operation]
-	var words := ["  --op=%s" % operation]
+	var words := ["--op=%s" % operation]
 	for option: String in command.needs:
 		# The app is the project's when none is named.
 		words.append("[--app=...]" if option == "app" else "--%s=..." % option)
@@ -76,6 +80,8 @@ func _problem_with(options: Dictionary, command: Command) -> String:
 	for option: String in options:
 		if option not in command.needs and option not in command.takes:
 			return "--%s is not an option here." % option
+		if option in _NUMBERS and not options[option].is_valid_int():
+			return "--%s has to be a whole number." % option
 	return ""
 
 
